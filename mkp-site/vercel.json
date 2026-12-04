@@ -6,6 +6,11 @@
       "source": "/ventures/mco-investments",
       "destination": "/ventures/mk-investments",
       "permanent": true
+    },
+    {
+      "source": "/ventures/brand-craftsman",
+      "destination": "/ventures/mk-consulting",
+      "permanent": false
     }
   ],
   "headers": [
