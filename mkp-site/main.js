@@ -58,12 +58,14 @@
     var option = optionForSlug(select, slug);
 
     if (intent === 'partner') {
-      var partnering = select.querySelector('option[data-project="mco-investments"]');
+      var partnering = select.querySelector('option[data-project="mk-investments"]');
       if (partnering) select.value = partnering.value;
 
       if (option) {
         var msg = form.elements.message;
-        var name = option.textContent.replace(DEMO_SUFFIX, '').trim();
+        // The value is the canonical name; the label is display copy and may
+        // read as a phrase ("A project in MK Labs") that will not fit a sentence.
+        var name = option.value.replace(DEMO_SUFFIX, '').trim();
         if (msg && !msg.value) {
           msg.value = 'I am interested in partnering on ' + name + '. ';
         }

@@ -264,6 +264,18 @@ p:last-child { margin-bottom: 0; }
 .pillar p { font-size: 0.96rem; margin: 0; }
 
 /* ---------- Ventures ---------- */
+/* A second heading inside a band, introducing a further group of cards. */
+.band-head--sub {
+  margin-top: 3.25rem;
+}
+.band-head--sub h3 {
+  font-family: var(--font-display, inherit);
+  font-size: clamp(1.25rem, 2.4vw, 1.6rem);
+  line-height: 1.2;
+  margin: 0 0 .5rem;
+}
+.band-head--sub .lede { margin-bottom: 0; }
+
 .ventures {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));

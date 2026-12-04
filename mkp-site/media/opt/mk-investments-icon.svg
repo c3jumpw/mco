@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="MK Investments">
+  <g fill="none" stroke="#141414" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M44 196h168"/>
+    <path d="M60 164 110 120 152 150 206 84"/>
+  </g>
+  <g fill="#141414">
+    <circle cx="110" cy="120" r="12"/>
+    <circle cx="152" cy="150" r="12"/>
+  </g>
+  <path d="M206 84h-34M206 84v34" fill="none" stroke="#141414" stroke-width="13" stroke-linecap="round"/>
+</svg>
