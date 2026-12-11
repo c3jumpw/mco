@@ -2256,7 +2256,7 @@
         },
         {
           "title": "Give an AI agent a role’s playbook",
-          "text": "Under **Agent packs**, pick a **Role** (or the company pack) and how far up the reading levels to go, then click **Download pack** for a folder of Markdown files, or **Copy playbook** for one text. Add `playbook.md` to the agent’s Claude Project knowledge, or paste it into the bot’s Playbook in the MKC office."
+          "text": "Under **Agent packs**, pick a **Role** (or the company pack) and how far up the reading levels to go, then click **Download pack** for a folder of Markdown files, or **Copy playbook** for one text. Add `playbook.md` to the agent’s Claude Project knowledge, or paste it into the bot’s Playbook in the MKC office. Only the workspace owner sees these buttons; other admins see a note to ask the owner. Packs are plain files, so making one uses no AI credits."
         },
         {
           "title": "Check the access levels",

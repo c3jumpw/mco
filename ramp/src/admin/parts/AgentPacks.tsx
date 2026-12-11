@@ -14,7 +14,21 @@ import { SectionHead } from './setup-kit';
 const MOD_COLS = 'id,title,track,summary,objectives,blocks,status,required,sort,updated_at';
 const RES_COLS = 'id,title,category,url,body,summary,tags,department_id,job_role_id,parent_id,min_level,status,reviewed_at,updated_at,sort';
 
-export function AgentPacks({ roles, depts, links }: { roles: JobRole[]; depts: Department[]; links: RoleModule[] }) {
+type Props = { roles: JobRole[]; depts: Department[]; links: RoleModule[] };
+
+/** Only the workspace owner (and RAMP platform admins) can make agent packs; other admins see why. */
+export function AgentPacks(props: Props) {
+  const { me, isSuper } = useSession();
+  if (me?.level === 'owner' || isSuper) return <AgentPacksBody {...props} />;
+  return (
+    <Card>
+      <SectionHead title="Agent packs" subtitle="Give an AI agent a role’s playbook." />
+      <Notice icon="info">Only the workspace owner can make agent packs. Ask them if an agent needs one.</Notice>
+    </Card>
+  );
+}
+
+function AgentPacksBody({ roles, depts, links }: Props) {
   const { org } = useSession();
   const toast = useToast();
   const [roleId, setRoleId] = useState('');

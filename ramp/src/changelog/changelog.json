@@ -14,7 +14,7 @@
           "who": [
             "admin"
           ],
-          "text": "Agent packs on Roles and departments: download a role’s published training and Library pages as Markdown files, or copy them as one playbook, for a Claude Project or an office bot. Pick how far up the reading levels to include; pages for everyone is the default.",
+          "text": "Agent packs on Roles and departments: download a role’s published training and Library pages as Markdown files, or copy them as one playbook, for a Claude Project or an office bot. Pick how far up the reading levels to include; pages for everyone is the default. Only the workspace owner can make packs.",
           "link": "/admin/roles",
           "guide": "roles"
         }

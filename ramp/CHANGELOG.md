@@ -11,7 +11,7 @@ Admins see the same log in the app under **Admin › Change log**.
 
 AI agents can now learn from the same training and Library pages as the people in a role.
 
-- **New:** Agent packs on Roles and departments: download a role’s published training and Library pages as Markdown files, or copy them as one playbook, for a Claude Project or an office bot. Pick how far up the reading levels to include; pages for everyone is the default. *(admins)*
+- **New:** Agent packs on Roles and departments: download a role’s published training and Library pages as Markdown files, or copy them as one playbook, for a Claude Project or an office bot. Pick how far up the reading levels to include; pages for everyone is the default. Only the workspace owner can make packs. *(admins)*
 
 ## 1.9 · The Library: full pages, search inside them, and a Notion import
 
