@@ -5,7 +5,7 @@ import { useMe } from '../lib/session';
 import type { Department } from '../lib/types';
 import { DESTS, asideFile, matchDepartment, readExport, rewriteBody, type Dest, type ImportPage, type ImportSet, type LibraryRow } from '../lib/notion-import';
 import { catOf } from '../lib/library';
-import { Button, Card, CardHeader, Chip, ErrorBox, Icon, LinkButton, Notice, PageHeader, Progress, Select, Skeleton, Stat, useToast } from '../ui';
+import { Button, Card, CardHeader, Checkbox, Chip, ErrorBox, Icon, LinkButton, Notice, PageHeader, Progress, Select, Skeleton, Stat, useToast } from '../ui';
 import { FormError, fmtSize } from './parts/ops-common';
 
 const MAX_ZIP = 600 * 1024 * 1024;
@@ -20,7 +20,7 @@ const TYPES: Record<string, string> = {
 };
 const NEW = 'new:';
 
-interface Done { added: number; updated: number; aside: number; skipped: number; images: number; missedImages: number; departments: number; databases: number }
+interface Done { review: boolean; added: number; updated: number; aside: number; skipped: number; images: number; missedImages: number; departments: number; databases: number }
 
 export default function ResourcesImport() {
   useTitle('Import to the Library');
@@ -36,6 +36,8 @@ export default function ResourcesImport() {
   const [open, setOpen] = useState<string | null>(null);
   const [run, setRun] = useState<{ step: string; pct: number } | null>(null);
   const [done, setDone] = useState<Done | null>(null);
+  // Older documents come in as drafts by default: they wait in Admin › Resources › To review, apart from what people see.
+  const [toReview, setToReview] = useState(true);
 
   const depts = useAsync(() => q<Department[]>(supabase.from('ramp_departments').select('*').order('name')), []);
 
@@ -96,9 +98,10 @@ export default function ResourcesImport() {
       }
       // 2. Pages already imported keep their address; new ones get one now, so links between pages can be written.
       setRun({ step: 'Checking what’s already in the Library', pct: 6 });
-      const existing = await q<{ id: string; source_ref: string | null }[]>(supabase.from('ramp_resources').select('id, source_ref').eq('source', set.source));
+      const existing = await q<{ id: string; source_ref: string | null; status: 'draft' | 'published' }[]>(supabase.from('ramp_resources').select('id, source_ref, status').eq('source', set.source));
       const idByRef = new Map<string, string>();
-      for (const e of existing) if (e.source_ref) idByRef.set(e.source_ref, e.id);
+      const statusByRef = new Map<string, 'draft' | 'published'>();
+      for (const e of existing) if (e.source_ref) { idByRef.set(e.source_ref, e.id); statusByRef.set(e.source_ref, e.status); }
       const known = new Set(idByRef.keys());
       for (const p of toLibrary) if (!idByRef.has(p.ref)) idByRef.set(p.ref, crypto.randomUUID());
       // 3. Pictures and attachments, stored privately in RAMP.
@@ -123,7 +126,7 @@ export default function ResourcesImport() {
         id: idByRef.get(p.ref)!, title: p.title, category: p.category, body: rewriteBody(p, idByRef, imagePath), summary: p.summary, tags: p.tags,
         department_id: p.branch ? deptId[p.branch] ?? null : null,
         parent_id: p.parentRef && (inSet.has(p.parentRef) || known.has(p.parentRef)) ? idByRef.get(p.parentRef)! : null,
-        min_level: p.dest === 'admins' ? 'admin' : 'trainee', status: p.draft ? 'draft' : 'published',
+        min_level: p.dest === 'admins' ? 'admin' : 'trainee', status: toReview ? statusByRef.get(p.ref) ?? 'draft' : p.draft ? 'draft' : 'published',
         source: set.source, source_ref: p.ref, source_path: p.path.join(' › ').slice(0, 300), sort: 1000 + i,
       }));
       // Save parents before their sub-pages, so every page's parent already exists when it arrives.
@@ -137,7 +140,7 @@ export default function ResourcesImport() {
         if (e) throw e;
       }
       const updated = toLibrary.filter((p) => known.has(p.ref)).length;
-      setDone({ added: rows.length - updated, updated, aside: toAside.length, skipped: final.length - rows.length - toAside.length, images: imagePath.size, missedImages: missed, departments: madeDepts, databases: toLibrary.filter((p) => p.database).length });
+      setDone({ review: toReview, added: rows.length - updated, updated, aside: toAside.length, skipped: final.length - rows.length - toAside.length, images: imagePath.size, missedImages: missed, departments: madeDepts, databases: toLibrary.filter((p) => p.database).length });
       setRun(null);
       toast(`${rows.length} pages are in the Library.`);
     } catch (x) {
@@ -167,13 +170,17 @@ export default function ResourcesImport() {
           <ul className="text-[15px] text-ink-2 flex flex-col gap-1.5 list-disc pl-5">
             <li>{done.images} pictures and files came across{done.missedImages ? `; ${done.missedImages} didn’t (over 25 MB, or couldn’t be uploaded) and are marked in the page text` : ''}.</li>
             {done.databases > 0 && <li>{done.databases} Notion {done.databases === 1 ? 'database became a table page' : 'databases became table pages'}, with each entry as a sub-page.</li>}
-            <li>Imported SOPs, policies and checklists are marked Needs review, so you can triage them in Admin › Resources.</li>
+            {done.review
+              ? <li>New pages are drafts in Admin › Resources › To review. Nobody but admins sees them until you publish them; pages you had already published stay published.</li>
+              : <li>Imported SOPs, policies and checklists are marked Needs review, so you can triage them in Admin › Resources.</li>}
             {done.departments > 0 && <li>{done.departments} new {done.departments === 1 ? 'department was' : 'departments were'} created.</li>}
-            <li>Pages marked Idea or In progress in Notion arrived as drafts, which only admins see until you publish them.</li>
+            {!done.review && <li>Pages marked Idea or In progress in Notion arrived as drafts, which only admins see until you publish them.</li>}
             {done.aside > 0 && <li>The {done.aside} pages you set aside are not in RAMP. Save them as a file to hand to the app they belong in.</li>}
           </ul>
           <div className="flex flex-wrap gap-2">
-            <LinkButton to="/resources" variant="primary" icon="folder">Open the Library</LinkButton>
+            {done.review
+              ? <LinkButton to="/admin/resources?show=queue" variant="primary" icon="folder">Review the imported pages</LinkButton>
+              : <LinkButton to="/resources" variant="primary" icon="folder">Open the Library</LinkButton>}
             {done.aside > 0 && <Button icon="download" onClick={saveAside}>Save the set-aside file</Button>}
             <Button onClick={() => { setDone(null); setSet(null); }}>Import another export</Button>
           </div>
@@ -272,6 +279,8 @@ export default function ResourcesImport() {
 
           <Card className="flex flex-col gap-4">
             <CardHeader title={`${branches.length ? '4' : '3'}. Import`} subtitle={`${toLibrary.length} pages will be added to the Library${toLibrary.some((p) => p.dest === 'admins') ? `, ${toLibrary.filter((p) => p.dest === 'admins').length} of them for admins only` : ''}. Importing the same export again updates those pages instead of adding copies.`} />
+            <Checkbox checked={toReview} onChange={setToReview} disabled={!!run} label="Bring them in as drafts to review"
+              hint="Best for older SOPs, guides and templates. They wait in Admin › Resources › To review, where you can revise, publish, recategorize or delete them. Nobody but admins sees a draft." />
             {run ? (
               <div className="flex flex-col gap-2" role="status"><Progress value={run.pct} /><span className="text-sm text-muted">{run.step}…</span></div>
             ) : (

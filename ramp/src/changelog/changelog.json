@@ -1,6 +1,30 @@
 {
   "_about": "Every RAMP release, newest first. Each change says who it affects (who) and any feature it needs (requires). Entries with announce: true are shown once, as What's new, to the people they apply to. Add an entry in the same commit as the change; npm run guide:check validates this file and CI fails a RAMP push without an entry. See CLAUDE.md.",
   "entries": [
+  {
+    "id": "2026-12-11-review-queue",
+    "version": "1.11",
+    "date": "2026-12-11",
+    "title": "A review queue for older documents",
+    "summary": "Bring older SOPs, guides and templates in from Notion as drafts, then sort them in one place.",
+    "announce": false,
+    "changes": [
+      {
+        "type": "new",
+        "who": ["admin"],
+        "text": "Import from Notion can bring every page in as a draft to review, and does by default. Pages you had already published stay published.",
+        "link": "/admin/resources/import",
+        "guide": "resources-admin"
+      },
+      {
+        "type": "new",
+        "who": ["admin"],
+        "text": "Admin › Resources has a To review list for imported drafts, with bulk Publish, Mark reviewed, Move to category and Delete. Each imported page shows where it sat in Notion.",
+        "link": "/admin/resources?show=queue",
+        "guide": "resources-admin"
+      }
+    ]
+  },
     {
       "id": "2026-12-11-agent-packs",
       "version": "1.10",

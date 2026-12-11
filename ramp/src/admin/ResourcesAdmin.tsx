@@ -13,6 +13,11 @@ const CATEGORIES: { value: Category; label: string }[] = CATS.map((c) => ({ valu
 const CAT_LABEL = Object.fromEntries(CATEGORIES.map((c) => [c.value, c.label])) as Record<Category, string>;
 const MAX_BYTES = 25 * 1024 * 1024;
 
+type Only = 'all' | 'queue' | 'draft' | 'review' | 'limited' | 'imported';
+/** Imported pages still waiting as drafts: the review queue for older documents. */
+const inQueue = (r: Pick<Resource, 'source' | 'status'>) => r.source !== 'manual' && r.status === 'draft';
+const SELECTABLE: Only[] = ['queue', 'draft', 'review', 'imported'];
+
 const ordered = (list: Resource[]) => [...list].sort((a, b) => a.sort - b.sort || a.created_at.localeCompare(b.created_at));
 
 export default function ResourcesAdmin() {
@@ -22,8 +27,10 @@ export default function ResourcesAdmin() {
   const [cat, setCat] = useState<Category | 'all'>('all');
   const [editing, setEditing] = useState<Resource | 'new' | null>(null);
   const [find, setFind] = useState('');
-  const [only, setOnly] = useState<'all' | 'draft' | 'review' | 'limited' | 'imported'>('all');
   const [params, setParams] = useSearchParams();
+  const [only, setOnly] = useState<Only>(params.get('show') === 'queue' ? 'queue' : 'all');
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [said, setSaid] = useState('');
   const closeEdit = useCallback(() => setEditing(null), []);
 
@@ -41,8 +48,47 @@ export default function ResourcesAdmin() {
   const term = find.trim().toLowerCase();
   const shown = items.filter((r) => (cat === 'all' || r.category === cat)
     && (!term || r.title.toLowerCase().includes(term) || r.tags.some((t) => t.toLowerCase().includes(term)))
-    && (only === 'all' || (only === 'draft' ? r.status === 'draft' : only === 'review' ? reviewState(r) !== 'ok' : only === 'imported' ? r.source !== 'manual' : r.min_level !== 'trainee' || !!r.job_role_id)));
+    && (only === 'all' || (only === 'queue' ? inQueue(r) : only === 'draft' ? r.status === 'draft' : only === 'review' ? reviewState(r) !== 'ok' : only === 'imported' ? r.source !== 'manual' : r.min_level !== 'trainee' || !!r.job_role_id)));
   const reordering = !term && only === 'all';
+  const selecting = SELECTABLE.includes(only);
+  const pickedShown = shown.filter((r) => picked.has(r.id));
+  const togglePick = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  useEffect(() => { setPicked(new Set()); }, [only, cat, find]);
+
+  // Bulk actions on the ticked pages: publish, mark reviewed, change category or delete.
+  async function bulk(kind: 'publish' | 'reviewed' | 'category' | 'delete', category?: Category) {
+    if (!data || !pickedShown.length) return;
+    const n = pickedShown.length;
+    const ids = pickedShown.map((r) => r.id);
+    if (kind === 'delete') {
+      const ok = await confirm({
+        title: `Delete ${n} ${n === 1 ? 'page' : 'pages'}?`,
+        body: 'They’re removed for everyone, with any files attached to them. Sub-pages of a deleted page move to the top level. This can’t be undone.',
+        action: `Delete ${n} ${n === 1 ? 'page' : 'pages'}`, danger: true,
+      });
+      if (!ok) return;
+    }
+    setBulkBusy(true);
+    const now = new Date().toISOString();
+    const patch = kind === 'publish' ? { status: 'published' as const, reviewed_at: now }
+      : kind === 'reviewed' ? { reviewed_at: now }
+        : kind === 'category' ? { category: category! } : null;
+    const { error } = patch
+      ? await supabase.from('ramp_resources').update(patch).in('id', ids)
+      : await supabase.from('ramp_resources').delete().in('id', ids);
+    setBulkBusy(false);
+    if (error) { toast(errText(error), 'bad'); reload(); return; }
+    if (kind === 'delete') {
+      const files = pickedShown.map((r) => r.file_path).filter((f): f is string => !!f);
+      if (files.length) supabase.storage.from(FILES_BUCKET).remove(files).then(() => {});
+      setData({ ...data, items: data.items.filter((x) => !picked.has(x.id)).map((x) => (x.parent_id && picked.has(x.parent_id) ? { ...x, parent_id: null } : x)) });
+    } else {
+      setData({ ...data, items: data.items.map((x) => (picked.has(x.id) ? { ...x, ...patch } : x)) });
+    }
+    setPicked(new Set());
+    const what = kind === 'publish' ? 'published' : kind === 'reviewed' ? 'marked reviewed' : kind === 'category' ? `moved to ${CAT_LABEL[category!]}` : 'deleted';
+    toast(`${n} ${n === 1 ? 'page' : 'pages'} ${what}.`);
+  }
 
   async function openEdit(r: Resource) {
     try { setEditing(await q<Resource>(supabase.from('ramp_resources').select('*').eq('id', r.id).single())); } catch (e) { toast(errText(e), 'bad'); }
@@ -136,12 +182,33 @@ export default function ResourcesAdmin() {
                 <SearchInput value={find} onChange={setFind} placeholder="Find by title or topic…" label="Find a resource" />
                 <Select aria-label="Show" value={only} onChange={(e) => setOnly(e.target.value as typeof only)} className="sm:w-56">
                   <option value="all">Everything</option>
+                  <option value="queue">To review: imported drafts ({items.filter(inQueue).length})</option>
                   <option value="draft">Drafts ({items.filter((r) => r.status === 'draft').length})</option>
                   <option value="review">Needs review ({items.filter((r) => reviewState(r) !== 'ok').length})</option>
                   <option value="limited">Limited access ({items.filter((r) => r.min_level !== 'trainee' || !!r.job_role_id).length})</option>
                   <option value="imported">Imported ({items.filter((r) => r.source !== 'manual').length})</option>
                 </Select>
               </div>
+              {only === 'queue' && (
+                <p className="text-[15px] text-ink-2">Pages you imported as drafts wait here, apart from what people see. Open one to revise it, or tick several to publish, recategorize or delete them together.</p>
+              )}
+              {selecting && shown.length > 0 && (
+                <Card className="flex flex-wrap items-center gap-2">
+                  <Checkbox checked={pickedShown.length === shown.length} onChange={(v) => setPicked(v ? new Set(shown.map((r) => r.id)) : new Set())}
+                    label={pickedShown.length ? `${pickedShown.length} selected` : `Select all ${shown.length}`} />
+                  <span className="flex-1" />
+                  <Button size="sm" variant="primary" icon="check" disabled={!pickedShown.length} loading={bulkBusy} onClick={() => bulk('publish')}>Publish</Button>
+                  <Button size="sm" icon="clock" disabled={!pickedShown.length || bulkBusy} onClick={() => bulk('reviewed')}>Mark reviewed</Button>
+                  <div className="w-full sm:w-48">
+                    <Select aria-label="Move the selected pages to a category" value="" disabled={!pickedShown.length || bulkBusy}
+                      onChange={(e) => { if (e.target.value) bulk('category', e.target.value as Category); }}>
+                      <option value="">Move to category…</option>
+                      {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                    </Select>
+                  </div>
+                  <Button size="sm" variant="danger" icon="trash" disabled={!pickedShown.length || bulkBusy} onClick={() => bulk('delete')}>Delete</Button>
+                </Card>
+              )}
               <Pills label="Category" size="sm" value={cat} onChange={setCat}
                 options={[{ value: 'all', label: `All (${items.length})` }, ...CATEGORIES.filter((c) => counts[c.value]).map((c) => ({ value: c.value, label: `${c.label} (${counts[c.value]})` }))]} />
               <Card padded={false} className="overflow-hidden">
@@ -151,7 +218,12 @@ export default function ResourcesAdmin() {
                   <ol>
                     {shown.map((r, i) => (
                       <li key={r.id} className="flex items-center gap-1 sm:gap-2 pl-1 sm:pl-2 pr-3 py-2 border-t border-line-2 first:border-t-0">
-                        <div className="flex flex-col sm:flex-row shrink-0">
+                        {selecting && (
+                          <label className="shrink-0 w-11 h-11 flex items-center justify-center cursor-pointer">
+                            <input type="checkbox" checked={picked.has(r.id)} onChange={() => togglePick(r.id)} aria-label={`Select ${r.title}`} className="w-5 h-5 accent-[var(--brand,#4338CA)]" />
+                          </label>
+                        )}
+                        <div className={selecting ? 'hidden' : 'flex flex-col sm:flex-row shrink-0'}>
                           <IconButton icon="chevronUp" label={`Move ${r.title} up`} disabled={i === 0 || !reordering} onClick={() => move(r, -1)} />
                           <IconButton icon="chevronDown" label={`Move ${r.title} down`} disabled={i === shown.length - 1 || !reordering} onClick={() => move(r, 1)} />
                         </div>
@@ -170,6 +242,7 @@ export default function ResourcesAdmin() {
                               {r.min_level !== 'trainee' && <Chip tone="dark" icon="lock">{readerOf(r.min_level).short}</Chip>}
                               {r.department_id && <Chip>{data?.departments.find((d) => d.id === r.department_id)?.name || 'Department'}</Chip>}
                               {reviewState(r) !== 'ok' && <Chip tone="warn" icon="clock">Needs review</Chip>}
+                              {r.source !== 'manual' && r.source_path && <span className="text-xs text-muted break-words">From {r.source_path}</span>}
                             </span>
                           </span>
                           <Icon name="pen" size={18} className="text-muted shrink-0" />

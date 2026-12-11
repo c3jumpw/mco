@@ -5,6 +5,15 @@
 Every RAMP release, newest first: what changed, who it affects, and the commits and database migrations behind it.
 Admins see the same log in the app under **Admin › Change log**.
 
+## 1.11 · A review queue for older documents
+
+*December 11, 2026*
+
+Bring older SOPs, guides and templates in from Notion as drafts, then sort them in one place.
+
+- **New:** Import from Notion can bring every page in as a draft to review, and does by default. Pages you had already published stay published. *(admins)*
+- **New:** Admin › Resources has a To review list for imported drafts, with bulk Publish, Mark reviewed, Move to category and Delete. Each imported page shows where it sat in Notion. *(admins)*
+
 ## 1.10 · Agent packs: a role’s playbook for AI agents
 
 *December 11, 2026*

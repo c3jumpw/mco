@@ -3737,7 +3737,11 @@
         },
         {
           "title": "Import from Notion",
-          "text": "Click **Import from Notion** and choose the .zip from Notion’s **Export all workspace content** (Markdown & CSV). For each section, pick **Library: everyone**, **Library: admins only**, **Set aside for another app** or **Leave out**, match branches to departments, then click **Import**."
+          "text": "Click **Import from Notion** and choose the .zip from Notion’s **Export all workspace content** (Markdown & CSV). For each section, pick **Library: everyone**, **Library: admins only**, **Set aside for another app** or **Leave out**, match branches to departments, then click **Import**. **Bring them in as drafts to review** is ticked by default, so older documents wait as drafts instead of going straight to people."
+        },
+        {
+          "title": "Review imported pages",
+          "text": "Choose **To review: imported drafts** in the list. Open a page to revise it, or tick several and click **Publish**, **Mark reviewed**, **Move to category…** or **Delete**. **Select all** ticks everything shown, so filter by category first to sort a big import in batches."
         },
         {
           "title": "Keep pages current",
@@ -3757,7 +3761,7 @@
         "Drafts are visible to admins only. Pages marked Idea or In progress in Notion arrive as drafts.",
         "Importing the same Notion export again updates the pages already here instead of adding copies.",
         "Imports bring over attachments and pictures up to 25 MB each. Notion databases become table pages, with each entry as a sub-page.",
-        "Choose **Imported** in the list to triage everything that came over from Notion or ClickUp.",
+        "Choose **Imported** in the list to triage everything that came over from Notion or ClickUp, or **To review** for the imported pages still waiting as drafts.",
         "Pages you set aside on import are saved to a file for your task app. They are not added to RAMP.",
         "Files are stored privately and open through short-lived links."
       ],
