@@ -2178,7 +2178,7 @@
       "audience": "admins",
       "title": "Roles and departments",
       "icon": "sliders",
-      "summary": "Job roles decide which training and documents someone gets and the access they move to when they graduate. Departments group people under a lead. Agent packs give an AI agent the same playbook as a role.",
+      "summary": "Job roles decide which training and documents someone gets and the access they move to when they graduate. Departments group people under a lead.",
       "route": "/admin/roles",
       "shots": [
         {
@@ -2255,10 +2255,6 @@
           "text": "Choose the modules for each role on **Assign training**."
         },
         {
-          "title": "Give an AI agent a role’s playbook",
-          "text": "Under **Agent packs**, pick a **Role** (or the company pack) and how far up the reading levels to go, then click **Download pack** for a folder of Markdown files, or **Copy playbook** for one text. Add `playbook.md` to the agent’s Claude Project knowledge, or paste it into the bot’s Playbook in the MKC office. Only the workspace owner sees these buttons; other admins see a note to ask the owner. Packs are plain files, so making one uses no AI credits."
-        },
-        {
           "title": "Check the access levels",
           "text": "The **Access levels** card explains what each level can do, from Owner to Guest."
         }
@@ -2266,8 +2262,7 @@
       "tips": [
         "Only people with Department lead or Admin access can lead a department.",
         "Changing a role’s access level only affects future graduations.",
-        "Pick Admin only for HR and operations roles: admins can open sensitive records.",
-        "Agent packs hold only published modules and Library pages, and only pages for everyone unless you choose more. A pack doesn’t update itself, so download a fresh one after you change the Library or training."
+        "Pick Admin only for HR and operations roles: admins can open sensitive records."
       ],
       "settings": [
         {
@@ -2299,11 +2294,6 @@
           "name": "Department lead",
           "where": "Admin › Roles and departments › a department",
           "effect": "Sees progress and reviews for everyone in the department, and can post department news."
-        },
-        {
-          "name": "Library pages up to",
-          "where": "Admin › Roles and departments › Agent packs",
-          "effect": "The highest reading level whose Library pages go into the pack. Everyone on the team by default."
         }
       ]
     },
@@ -3741,7 +3731,7 @@
         },
         {
           "title": "Review imported pages",
-          "text": "Choose **To review: imported drafts** in the list. Open a page to revise it, or tick several and click **Publish**, **Mark reviewed**, **Move to category…** or **Delete**. **Select all** ticks everything shown, so filter by category first to sort a big import in batches."
+          "text": "Choose **To review: imported drafts** in the list. Open a page to revise it, or tick several and click **Publish**, **Mark reviewed**, **Move to category…** or **Delete**. **Select all** ticks everything shown, so filter by category first to sort a big import in batches. Only owners and admins see drafts, so new people never see the older pages until you publish them."
         },
         {
           "title": "Keep pages current",

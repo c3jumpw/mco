@@ -13,6 +13,7 @@ Bring older SOPs, guides and templates in from Notion as drafts, then sort them 
 
 - **New:** Import from Notion can bring every page in as a draft to review, and does by default. Pages you had already published stay published. *(admins)*
 - **New:** Admin › Resources has a To review list for imported drafts, with bulk Publish, Mark reviewed, Move to category and Delete. Each imported page shows where it sat in Notion. *(admins)*
+- **Better:** Agent packs are held for a later release and no longer show on Roles and departments. *(admins)*
 
 ## 1.10 · Agent packs: a role’s playbook for AI agents
 

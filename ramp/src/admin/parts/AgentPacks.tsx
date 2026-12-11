@@ -1,3 +1,5 @@
+// Held for a later RAMP release (MK, 2026-12-11): not rendered anywhere. To bring it back, render <AgentPacks /> on Admin › Roles
+// and restore its guide step, tip and setting (see the RAMP 1.10 commit).
 // Agent packs card on Roles and departments: download a role's playbook for an AI agent, or copy it as one text.
 import { useMemo, useState } from 'react';
 import { supabase } from '../../lib/supabase';

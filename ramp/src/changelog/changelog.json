@@ -22,6 +22,11 @@
         "text": "Admin › Resources has a To review list for imported drafts, with bulk Publish, Mark reviewed, Move to category and Delete. Each imported page shows where it sat in Notion.",
         "link": "/admin/resources?show=queue",
         "guide": "resources-admin"
+      },
+      {
+        "type": "improved",
+        "who": ["admin"],
+        "text": "Agent packs are held for a later release and no longer show on Roles and departments."
       }
     ]
   },

@@ -190,7 +190,7 @@ export default function ResourcesAdmin() {
                 </Select>
               </div>
               {only === 'queue' && (
-                <p className="text-[15px] text-ink-2">Pages you imported as drafts wait here, apart from what people see. Open one to revise it, or tick several to publish, recategorize or delete them together.</p>
+                <p className="text-[15px] text-ink-2">Pages you imported as drafts wait here. Only owners and admins can see them, so new people never do until you publish. Open one to revise it, or tick several to publish, recategorize or delete them together.</p>
               )}
               {selecting && shown.length > 0 && (
                 <Card className="flex flex-wrap items-center gap-2">
