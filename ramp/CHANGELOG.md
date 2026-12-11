@@ -5,6 +5,14 @@
 Every RAMP release, newest first: what changed, who it affects, and the commits and database migrations behind it.
 Admins see the same log in the app under **Admin › Change log**.
 
+## 1.10 · Agent packs: a role’s playbook for AI agents
+
+*December 11, 2026*
+
+AI agents can now learn from the same training and Library pages as the people in a role.
+
+- **New:** Agent packs on Roles and departments: download a role’s published training and Library pages as Markdown files, or copy them as one playbook, for a Claude Project or an office bot. Pick how far up the reading levels to include; pages for everyone is the default. *(admins)*
+
 ## 1.9 · The Library: full pages, search inside them, and a Notion import
 
 *December 11, 2026* · shown at sign-in to the people it affects

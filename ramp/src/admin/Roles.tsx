@@ -6,6 +6,7 @@ import { LEVELS, LEVEL_ORDER, displayName, plural } from '../lib/util';
 import type { Department, JobRole, Member, RoleModule, Template } from '../lib/types';
 import { Button, Card, Chip, EmptyState, ErrorBox, Field, IconButton, Input, Notice, PageHeader, Pills, Select, Sheet, Skeleton, Textarea, useConfirm, useToast } from '../ui';
 import { ADMIN_BACK, MetaLine, SectionHead } from './parts/setup-kit';
+import { AgentPacks } from './parts/AgentPacks';
 
 type Person = Pick<Member, 'id' | 'full_name' | 'preferred_name' | 'email' | 'level' | 'status' | 'job_role_id' | 'department_id'>;
 type Tpl = Pick<Template, 'id' | 'title' | 'audience' | 'job_role_id'>;
@@ -153,6 +154,8 @@ export default function Roles() {
           {data.roles.length > 0 && (
             <p className="text-sm text-muted -mt-3 px-1">Pick the modules each role learns on <Link to="/admin/assign" className="font-semibold text-brand-ink">Assign training</Link>.</p>
           )}
+
+          <AgentPacks roles={data.roles} depts={data.depts} links={data.links} />
 
           <Card className="flex flex-col gap-4">
             <SectionHead title="Departments" subtitle="Departments group people and roles. Department leads see progress and reviews for their department only."

@@ -2,6 +2,25 @@
   "_about": "Every RAMP release, newest first. Each change says who it affects (who) and any feature it needs (requires). Entries with announce: true are shown once, as What's new, to the people they apply to. Add an entry in the same commit as the change; npm run guide:check validates this file and CI fails a RAMP push without an entry. See CLAUDE.md.",
   "entries": [
     {
+      "id": "2026-12-11-agent-packs",
+      "version": "1.10",
+      "date": "2026-12-11",
+      "title": "Agent packs: a role’s playbook for AI agents",
+      "summary": "AI agents can now learn from the same training and Library pages as the people in a role.",
+      "announce": false,
+      "changes": [
+        {
+          "type": "new",
+          "who": [
+            "admin"
+          ],
+          "text": "Agent packs on Roles and departments: download a role’s published training and Library pages as Markdown files, or copy them as one playbook, for a Claude Project or an office bot. Pick how far up the reading levels to include; pages for everyone is the default.",
+          "link": "/admin/roles",
+          "guide": "roles"
+        }
+      ]
+    },
+    {
       "id": "2026-12-11-library",
       "version": "1.9",
       "date": "2026-12-11",
