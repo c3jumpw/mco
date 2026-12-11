@@ -456,14 +456,48 @@ const acks = [
 ];
 
 // ───────── resources ─────────
-const res = (o: any) => ({ url: '', body: '', file_path: null, required: false, job_role_id: null, guest_visible: false, created_at: ago(40), updated_at: ago(10), ...o });
+const res = (o: any) => {
+  const r = { url: '', body: '', file_path: null, required: false, job_role_id: null, guest_visible: false, created_at: ago(40), updated_at: ago(10),
+    summary: '', icon: '', tags: [], department_id: null, parent_id: null, min_level: 'trainee', status: 'published', reviewed_at: ago(30), source: 'manual', source_ref: null, source_path: '', ...o };
+  return { ...r, has_body: !!r.body.trim(), fts: `${r.title} ${r.summary} ${r.body}` };
+};
+const SOP_BODY = `## Why this matters
+
+A customer who knows when we’ll arrive is calm. One who doesn’t calls three times. This is how every dispatcher runs the day.
+
+## Before 8:00
+
+1. Open the dispatch board and check overnight requests.
+2. Review today’s schedule and flag any job without a crew.
+3. Confirm every crew’s first ETA with the customer by text.
+
+## During the day
+
+| When | What you do | Where |
+| --- | --- | --- |
+| A crew is running late | Text the customer first, then update the job | Dispatch board |
+| A job is cancelled | Free the crew and offer the slot to the waitlist | Dispatch board |
+| A customer complains | Log it and tell your lead **the same hour** | #operations |
+
+> If you’re unsure, ask in #operations. A quick question beats a missed job.
+
+## Hand-off checklist
+
+- [x] Open jobs listed in #operations by 4:30
+- [ ] Fleet tracker logged out
+- [ ] Tomorrow’s first jobs confirmed
+
+See the [RAMP guide](/guide) for how to find other SOPs.`;
 const resources = [
   res({ id: uuid('b0000000', 1), title: 'Employee handbook', category: 'policy', url: 'https://handbook.example.com', required: true, sort: 1, guest_visible: true }),
   res({ id: uuid('b0000000', 2), title: 'Paid time off and holidays', category: 'policy', sort: 2,
     body: 'Full-time staff get 15 days of paid time off a year, plus company holidays.\n\nAsk for time off at least two weeks ahead by messaging your lead, then add it to the team calendar.\n\nSick days don’t need notice. Message your lead as soon as you can.' }),
   res({ id: uuid('b0000000', 3), title: 'Code of conduct', category: 'policy', required: true, file_path: 'org/resources/code-of-conduct.pdf', sort: 3 }),
-  res({ id: uuid('b0000000', 4), title: 'Dispatch SOP', category: 'sop', required: true, sort: 4,
-    body: '1. Check overnight requests and today’s schedule by 8:00.\n2. Confirm every crew ETA with the customer by text, and note it on the job.\n3. If a crew is late, text the customer first, then update the job.\n4. Hand off open jobs to the evening shift in #operations by 4:30.' }),
+  res({ id: uuid('b0000000', 4), title: 'Dispatch SOP', category: 'sop', required: true, sort: 4, summary: 'How dispatch opens, runs and hands off the day.', tags: ['Operations', 'Customers'], reviewed_at: ago(200), body: SOP_BODY }),
+  res({ id: uuid('b0000000', 12), title: 'Late-crew text messages', category: 'prompt', sort: 12, parent_id: uuid('b0000000', 4), summary: 'Wording to send when a crew is running behind.', tags: ['Customers'],
+    body: 'Hi {first name}, this is {you} from dispatch. Your crew is running about {minutes} minutes behind. They’ll be with you by {time}. Sorry for the wait.' }),
+  res({ id: uuid('b0000000', 13), title: 'Payroll run checklist', category: 'checklist', sort: 13, min_level: 'admin', summary: 'Every second Thursday.', tags: ['Finance'], status: 'draft',
+    body: '- [ ] Approve timesheets\n- [ ] Check new starters\n- [ ] Send to the payroll provider' }),
   res({ id: uuid('b0000000', 5), title: 'Opening and closing checklist', category: 'sop', job_role_id: ROLE.coord, sort: 5,
     body: 'Opening: unlock the dispatch board, check voicemail, review today’s jobs.\nClosing: hand off open jobs, log out of the fleet tracker, lock your screen.' }),
   res({ id: uuid('b0000000', 6), title: 'RAMP user guide', category: 'guide', url: '/guide', sort: 6, guest_visible: true }),
@@ -611,7 +645,7 @@ export function canRead(table: string, r: any) {
     case 'ramp_invoice_lines': { const i = DB.ramp_invoices.find((x) => x.id === r.invoice_id); return isAdmin() || (!!i && rank === 8 && i.client_id === me()?.client_id && i.status !== 'draft'); }
     case 'ramp_clients': return isAdmin() || r.id === me()?.client_id;
     case 'ramp_client_modules': return rank <= 6;
-    case 'ramp_resources': return rank <= 6 || (r.guest_visible && rank === 7);
+    case 'ramp_resources': return rank <= 2 || (r.status === 'published' && ((rank <= 6 && rank <= ({ admin: 2, lead: 3, mentor: 4, employee: 5, trainee: 6 } as any)[r.min_level] && (!r.job_role_id || r.job_role_id === me()?.job_role_id)) || (r.guest_visible && rank === 7)));
     default: return rank <= 7;
   }
 }
@@ -627,7 +661,7 @@ export function defaultsFor(table: string) {
     case 'ramp_acks': return { at: n };
     case 'ramp_modules': return { id: n, summary: '', minutes: 10, objectives: [], blocks: [], pass_score: 0, mentor_review: false, due_days: n, required: false, guest_visible: false, builtin: n, status: 'draft', sort: 0, created_by: n, created_at: n, updated_at: n };
     case 'ramp_templates': return { id: n, audience: 'everyone', job_role_id: n, description: '', fields: [], legal_review: false, status: 'draft', version: 1, sort: 0, created_at: n, updated_at: n };
-    case 'ramp_resources': return { id: n, url: '', body: '', file_path: n, required: false, job_role_id: n, guest_visible: false, sort: 0, created_at: n, updated_at: n };
+    case 'ramp_resources': return { id: n, url: '', body: '', file_path: n, required: false, job_role_id: n, guest_visible: false, sort: 0, created_at: n, updated_at: n, summary: '', icon: '', tags: [], department_id: n, parent_id: n, min_level: 'trainee', status: 'published', reviewed_at: n, source: 'manual', source_ref: n, source_path: '', has_body: false };
     case 'ramp_job_roles': return { id: n, description: '', department_id: n, level: 'employee', created_at: n };
     case 'ramp_departments': return { id: n, lead_id: n, created_at: n };
     case 'ramp_role_modules': return { sort: 0 };

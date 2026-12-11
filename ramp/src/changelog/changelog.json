@@ -2,6 +2,89 @@
   "_about": "Every RAMP release, newest first. Each change says who it affects (who) and any feature it needs (requires). Entries with announce: true are shown once, as What's new, to the people they apply to. Add an entry in the same commit as the change; npm run guide:check validates this file and CI fails a RAMP push without an entry. See CLAUDE.md.",
   "entries": [
     {
+      "id": "2026-12-11-library",
+      "version": "1.9",
+      "date": "2026-12-11",
+      "title": "The Library: full pages, search inside them, and a Notion import",
+      "summary": "Resources is now your company’s knowledge base: SOPs, checklists, templates and prompts as full pages you can search, filed by department and topic, with reading rights the database enforces.",
+      "announce": true,
+      "changes": [
+        {
+          "type": "new",
+          "who": [
+            "member",
+            "guest",
+            "coach",
+            "admin"
+          ],
+          "text": "Resources open as full pages with headings, steps, checklists, tables, pictures and links, an On this page list, and their sub-pages underneath.",
+          "link": "/resources",
+          "guide": "resources"
+        },
+        {
+          "type": "new",
+          "who": [
+            "member",
+            "guest",
+            "coach",
+            "admin"
+          ],
+          "text": "Search looks inside every page, not only the titles. Filter by kind, department and topic.",
+          "link": "/resources",
+          "guide": "resources"
+        },
+        {
+          "type": "new",
+          "who": [
+            "member",
+            "coach",
+            "admin"
+          ],
+          "text": "New kinds of resource: checklists, templates and prompts. Prompts and templates have a Copy text button.",
+          "link": "/resources",
+          "guide": "resources"
+        },
+        {
+          "type": "new",
+          "who": [
+            "admin"
+          ],
+          "text": "Import from Notion: choose a Notion export, decide section by section what goes to the Library, what is for admins only and what to set aside for another app, then bring it all in at once. Importing again updates the same pages.",
+          "link": "/admin/resources/import",
+          "guide": "resources-admin"
+        },
+        {
+          "type": "new",
+          "who": [
+            "admin"
+          ],
+          "text": "Each resource can have a short description, a department, topics, a reading level (everyone down to admins only) and a Draft switch.",
+          "link": "/admin/resources",
+          "guide": "resources-admin"
+        },
+        {
+          "type": "improved",
+          "who": [
+            "admin"
+          ],
+          "text": "Reading rights are enforced by the database: a resource for one job role or a higher level can’t be opened or searched by anyone else, even with its address.",
+          "guide": "resources-admin"
+        },
+        {
+          "type": "new",
+          "who": [
+            "admin"
+          ],
+          "text": "SOPs, policies and checklists nobody has reviewed in six months are flagged Needs review, with a Mark reviewed button on the page.",
+          "link": "/admin/resources",
+          "guide": "resources-admin"
+        }
+      ],
+      "migrations": [
+        "015"
+      ]
+    },
+    {
       "id": "2026-11-21-supervisors-calendar",
       "version": "1.8",
       "date": "2026-11-21",

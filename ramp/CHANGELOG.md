@@ -5,6 +5,22 @@
 Every RAMP release, newest first: what changed, who it affects, and the commits and database migrations behind it.
 Admins see the same log in the app under **Admin › Change log**.
 
+## 1.9 · The Library: full pages, search inside them, and a Notion import
+
+*December 11, 2026* · shown at sign-in to the people it affects
+
+Resources is now your company’s knowledge base: SOPs, checklists, templates and prompts as full pages you can search, filed by department and topic, with reading rights the database enforces.
+
+- **New:** Resources open as full pages with headings, steps, checklists, tables, pictures and links, an On this page list, and their sub-pages underneath. *(team members, guests, mentors and leads, admins)*
+- **New:** Search looks inside every page, not only the titles. Filter by kind, department and topic. *(team members, guests, mentors and leads, admins)*
+- **New:** New kinds of resource: checklists, templates and prompts. Prompts and templates have a Copy text button. *(team members, mentors and leads, admins)*
+- **New:** Import from Notion: choose a Notion export, decide section by section what goes to the Library, what is for admins only and what to set aside for another app, then bring it all in at once. Importing again updates the same pages. *(admins)*
+- **New:** Each resource can have a short description, a department, topics, a reading level (everyone down to admins only) and a Draft switch. *(admins)*
+- **Better:** Reading rights are enforced by the database: a resource for one job role or a higher level can’t be opened or searched by anyone else, even with its address. *(admins)*
+- **New:** SOPs, policies and checklists nobody has reviewed in six months are flagged Needs review, with a Mark reviewed button on the page. *(admins)*
+
+Database: `015`
+
 ## 1.8 · Training supervisors, a calendar and demo accounts
 
 *November 21, 2026* · shown at sign-in to the people it affects

@@ -1401,7 +1401,7 @@
       "audience": "everyone",
       "title": "Resources",
       "icon": "folder",
-      "summary": "Policies, SOPs, guides and tools for your work, all in one place.",
+      "summary": "Your team’s library: policies, SOPs, checklists, templates, prompts and tools, all in one place.",
       "route": "/resources",
       "shots": [
         {
@@ -1463,23 +1463,28 @@
       "steps": [
         {
           "title": "Search",
-          "text": "Type in the search box to find a resource by its title or text."
+          "text": "Type in the search box. It looks at titles, topics and the text inside every page."
         },
         {
-          "title": "Filter by category",
-          "text": "Tap **Policies**, **SOPs**, **Guides**, **Tools** or **Other**. **All** shows everything."
+          "title": "Filter",
+          "text": "Tap a kind, like **SOPs**, **Checklists** or **Prompts**. Pick a **department** or a **topic** to narrow it down. **All** shows everything."
         },
         {
           "title": "Open a resource",
-          "text": "Tap it. Text opens right here, web links open in a new tab, and **Opens in RAMP** goes to a RAMP page."
+          "text": "Tap it. Pages open right here, web links open in a new tab, and **Opens in RAMP** goes to a RAMP page."
         },
         {
-          "title": "Close it",
-          "text": "Use **Open link** or **Open file** if the resource has one, then tap **Done**."
+          "title": "Read the page",
+          "text": "On a computer, **On this page** jumps to a heading. **In this section** lists the page’s sub-pages. Use **Open link** or **Open file** if the resource has one."
+        },
+        {
+          "title": "Copy a prompt or template",
+          "text": "On a prompt or template, tap **Copy text**, then paste it where you need it."
         }
       ],
       "tips": [
         "**Required** marks reading you’re expected to do. **Your role** marks resources for your job.",
+        "You only see what’s meant for you: some resources are for one role, or for leads and admins.",
         "Guests only see the resources shared with guests."
       ]
     },
@@ -3649,7 +3654,7 @@
       "audience": "admins",
       "title": "Managing resources",
       "icon": "folder",
-      "summary": "Add the policies, SOPs, guides and tools people find in Resources, as a link, a file or a page of text.",
+      "summary": "Build the library people find in Resources: write pages, add links and files, import a Notion workspace, and decide who can read what.",
       "route": "/admin/resources",
       "shots": [
         {
@@ -3702,19 +3707,31 @@
       "steps": [
         {
           "title": "Add a resource",
-          "text": "Click **Add a resource**, enter a **Title** and pick a **Category**."
+          "text": "Click **Add a resource**, enter a **Title**, pick a **Category** and add a **Short description**."
         },
         {
           "title": "Add the content",
-          "text": "Paste a **Link**, click **Choose a file**, or write **Text**. A link starting with / opens a RAMP page, like /guide."
+          "text": "Paste a **Link**, click **Choose a file**, or write the **Page text**. Start a line with # for a heading, - for a bullet, 1. for a step and - [ ] for a checklist item. A link starting with / opens a RAMP page, like /guide."
         },
         {
-          "title": "Choose who sees it",
-          "text": "Under **Who it’s for**, pick everyone or one role. Tick **Required reading** or **Guests can see it** if needed."
+          "title": "File it",
+          "text": "Pick a **Department** and add **Topics**, separated by commas, so people can filter the library."
+        },
+        {
+          "title": "Choose who can read it",
+          "text": "**Who can read it** sets the lowest access level that can open it, from everyone down to admins only. **Job role** limits it to one role. Tick **Required reading**, **Guests can see it** or **Draft** if needed."
         },
         {
           "title": "Save",
           "text": "Click **Add resource**, or **Save changes** when you’re editing."
+        },
+        {
+          "title": "Import from Notion",
+          "text": "Click **Import from Notion** and choose the .zip from Notion’s **Export all workspace content** (Markdown & CSV). For each section, pick **Library: everyone**, **Library: admins only**, **Set aside for another app** or **Leave out**, match branches to departments, then click **Import**."
+        },
+        {
+          "title": "Keep pages current",
+          "text": "Choose **Needs review** in the list to see SOPs, policies and checklists nobody has confirmed in six months. Open one, fix it, and tick **I’ve reviewed this** or click **Mark reviewed** on the page."
         },
         {
           "title": "Set the order",
@@ -3722,11 +3739,14 @@
         },
         {
           "title": "Edit or delete",
-          "text": "Click the pencil to edit. In the editor, **Delete resource** removes it."
+          "text": "Click the pencil, or **Edit** on the page itself. In the editor, **Delete resource** removes it."
         }
       ],
       "tips": [
-        "Filter the list by category with the chips at the top.",
+        "Reading rights are enforced by the database, not just hidden in the app.",
+        "Drafts are visible to admins only. Pages marked Idea or In progress in Notion arrive as drafts.",
+        "Importing the same Notion export again updates the pages already here instead of adding copies.",
+        "Pages you set aside on import are saved to a file for your task app. They are not added to RAMP.",
         "Files are stored privately and open through short-lived links."
       ],
       "settings": [

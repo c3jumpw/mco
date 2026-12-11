@@ -28,6 +28,7 @@ const Notes = page(() => import('./pages/Notes'));
 const Vault = page(() => import('./pages/Vault'));
 const Chat = page(() => import('./pages/Chat'));
 const Resources = page(() => import('./pages/Resources'));
+const ResourcePage = page(() => import('./pages/Resource'));
 const News = page(() => import('./pages/News'));
 const Team = page(() => import('./pages/Team'));
 const TeamMember = page(() => import('./pages/TeamMember'));
@@ -71,6 +72,7 @@ const Person = page(() => import('./admin/Person'));
 const Metrics = page(() => import('./admin/Metrics'));
 const NewsAdmin = page(() => import('./admin/NewsAdmin'));
 const ResourcesAdmin = page(() => import('./admin/ResourcesAdmin'));
+const ResourcesImport = page(() => import('./admin/ResourcesImport'));
 const System = page(() => import('./admin/System'));
 const Changelog = page(() => import('./admin/Changelog'));
 const Assistant = page(() => import('./admin/Assistant'));
@@ -114,6 +116,7 @@ export default function App() {
           {staff && agency && rank <= 4 && <Route path="coaching/:id" element={<CoachingPlacement />} />}
           {!isClient && <Route path="training" element={<Training />} />}
           {!isClient && <Route path="resources" element={<Resources />} />}
+          {!isClient && <Route path="resources/:id" element={<ResourcePage />} />}
           <Route path="me" element={<Me />} />
           <Route path="guide" element={<Guide />} />
           {staff && <Route path="more" element={<More />} />}
@@ -144,6 +147,7 @@ export default function App() {
               <Route path="metrics" element={<Metrics />} />
               <Route path="news" element={<NewsAdmin />} />
               <Route path="resources" element={<ResourcesAdmin />} />
+              <Route path="resources/import" element={<ResourcesImport />} />
               <Route path="system" element={<System />} />
               <Route path="changelog" element={<Changelog />} />
               <Route path="account" element={<Account />} />

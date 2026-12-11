@@ -250,7 +250,7 @@ export interface Ack { announcement_id: string; member_id: string; at: string }
 export interface Resource {
   id: string;
   title: string;
-  category: 'policy' | 'sop' | 'guide' | 'tool' | 'other';
+  category: 'policy' | 'sop' | 'guide' | 'tool' | 'checklist' | 'prompt' | 'template' | 'other';
   url: string;
   body: string;
   file_path: string | null;
@@ -260,7 +260,23 @@ export interface Resource {
   sort: number;
   created_at: string;
   updated_at: string;
+  // Library (migration 015)
+  summary: string;
+  icon: string;
+  tags: string[];
+  department_id: string | null;
+  parent_id: string | null;
+  min_level: 'admin' | 'lead' | 'mentor' | 'employee' | 'trainee';
+  status: 'draft' | 'published';
+  reviewed_at: string | null;
+  source: 'manual' | 'notion' | 'clickup' | 'import';
+  source_ref: string | null;
+  source_path: string;
+  has_body: boolean;
 }
+/** A resource as the lists load it: everything except the page text. */
+export type ResourceRow = Omit<Resource, 'body'>;
+export const RESOURCE_LIST_COLS = 'id,title,category,url,file_path,required,job_role_id,guest_visible,sort,created_at,updated_at,summary,icon,tags,department_id,parent_id,min_level,status,reviewed_at,source,source_ref,source_path,has_body';
 
 // ───────── agency: clients, placements, money ─────────
 

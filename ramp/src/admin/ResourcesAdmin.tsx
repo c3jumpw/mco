@@ -1,19 +1,15 @@
-import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { FILES_BUCKET, errText, openFile, supabase } from '../lib/supabase';
 import { q, useAsync, useTitle } from '../lib/hooks';
 import { useMe } from '../lib/session';
-import type { JobRole, Resource } from '../lib/types';
-import { Button, Card, Checkbox, Chip, EmptyState, ErrorBox, Field, Icon, IconButton, Input, PageHeader, Pills, Select, Sheet, Skeleton, Textarea, useConfirm, useToast } from '../ui';
+import { RESOURCE_LIST_COLS, type Department, type JobRole, type Resource } from '../lib/types';
+import { CATS, READERS, readerOf, reviewState, type MinLevel } from '../lib/library';
+import { Button, Card, Checkbox, Chip, EmptyState, ErrorBox, Field, Icon, IconButton, Input, LinkButton, PageHeader, Pills, SearchInput, Select, Sheet, Skeleton, Textarea, useConfirm, useToast } from '../ui';
 import { ADMIN_BACK, FormError, cleanFileName, fmtSize, focusInvalid, groupOf } from './parts/ops-common';
 
 type Category = Resource['category'];
-const CATEGORIES: { value: Category; label: string }[] = [
-  { value: 'policy', label: 'Policy' },
-  { value: 'sop', label: 'SOP' },
-  { value: 'guide', label: 'Guide' },
-  { value: 'tool', label: 'Tool' },
-  { value: 'other', label: 'Other' },
-];
+const CATEGORIES: { value: Category; label: string }[] = CATS.map((c) => ({ value: c.value, label: c.one }));
 const CAT_LABEL = Object.fromEntries(CATEGORIES.map((c) => [c.value, c.label])) as Record<Category, string>;
 const MAX_BYTES = 25 * 1024 * 1024;
 
@@ -25,19 +21,40 @@ export default function ResourcesAdmin() {
   const { confirm, dialog } = useConfirm();
   const [cat, setCat] = useState<Category | 'all'>('all');
   const [editing, setEditing] = useState<Resource | 'new' | null>(null);
+  const [find, setFind] = useState('');
+  const [only, setOnly] = useState<'all' | 'draft' | 'review' | 'limited'>('all');
+  const [params, setParams] = useSearchParams();
   const [said, setSaid] = useState('');
   const closeEdit = useCallback(() => setEditing(null), []);
 
   const res = useAsync(async () => {
-    const [items, roles] = await Promise.all([
-      q<Resource[]>(supabase.from('ramp_resources').select('*').order('sort').order('created_at')),
+    // The list loads without each page's text (a library can hold hundreds of long pages); editing loads the one page.
+    const [rows, roles, departments] = await Promise.all([
+      q<Omit<Resource, 'body'>[]>(supabase.from('ramp_resources').select(RESOURCE_LIST_COLS).order('sort').order('created_at')),
       q<JobRole[]>(supabase.from('ramp_job_roles').select('*').order('title')),
+      q<Department[]>(supabase.from('ramp_departments').select('*').order('name')),
     ]);
-    return { items: ordered(items), roles };
+    return { items: ordered(rows.map((r) => ({ ...r, body: '' }))), roles, departments };
   }, []);
   const { data, setData, reload } = res;
   const items = data?.items || [];
-  const shown = cat === 'all' ? items : items.filter((r) => r.category === cat);
+  const term = find.trim().toLowerCase();
+  const shown = items.filter((r) => (cat === 'all' || r.category === cat)
+    && (!term || r.title.toLowerCase().includes(term) || r.tags.some((t) => t.toLowerCase().includes(term)))
+    && (only === 'all' || (only === 'draft' ? r.status === 'draft' : only === 'review' ? reviewState(r) !== 'ok' : r.min_level !== 'trainee' || !!r.job_role_id)));
+  const reordering = !term && only === 'all';
+
+  async function openEdit(r: Resource) {
+    try { setEditing(await q<Resource>(supabase.from('ramp_resources').select('*').eq('id', r.id).single())); } catch (e) { toast(errText(e), 'bad'); }
+  }
+  // /admin/resources?edit=<id> opens that page for editing (the Edit button on a Library page).
+  const editId = params.get('edit');
+  useEffect(() => {
+    if (!editId || !data) return;
+    const r = data.items.find((x) => x.id === editId);
+    if (r) openEdit(r);
+    setParams({}, { replace: true });
+  }, [editId, !!data]); // eslint-disable-line react-hooks/exhaustive-deps
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
     items.forEach((r) => { c[r.category] = (c[r.category] || 0) + 1; });
@@ -61,7 +78,7 @@ export default function ResourcesAdmin() {
     const results = await Promise.all(changed.map((x) => supabase.from('ramp_resources').update({ sort: x.sort }).eq('id', x.id)));
     const err = results.find((x) => x.error)?.error;
     if (err) {
-      setData((p) => ({ roles: p?.roles || [], items: before }));
+      setData((p) => ({ roles: p?.roles || [], departments: p?.departments || [], items: before }));
       toast(`Couldn’t save the new order. ${errText(err)}`, 'bad');
       reload();
     }
@@ -78,7 +95,7 @@ export default function ResourcesAdmin() {
     setData({ ...data, items: before.filter((x) => x.id !== r.id) });
     const { error } = await supabase.from('ramp_resources').delete().eq('id', r.id);
     if (error) {
-      setData((p) => ({ roles: p?.roles || [], items: before }));
+      setData((p) => ({ roles: p?.roles || [], departments: p?.departments || [], items: before }));
       toast(errText(error), 'bad');
       return false;
     }
@@ -90,7 +107,8 @@ export default function ResourcesAdmin() {
   const onSaved = useCallback((r: Resource, isNew: boolean) => {
     setData((p) => {
       const list = p?.items || [];
-      return { roles: p?.roles || [], items: ordered(isNew ? [...list, r] : list.map((x) => (x.id === r.id ? r : x))) };
+      const row = { ...r, body: '' };
+      return { roles: p?.roles || [], departments: p?.departments || [], items: ordered(isNew ? [...list, row] : list.map((x) => (x.id === r.id ? row : x))) };
     });
   }, [setData]);
 
@@ -99,34 +117,46 @@ export default function ResourcesAdmin() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader back={ADMIN_BACK} eyebrow={groupOf('/admin/resources')} title="Resources"
-        subtitle="Policies, SOPs, guides and tools everyone can find in Resources. Use the arrows to set the order."
-        actions={<Button variant="primary" icon="plus" onClick={() => setEditing('new')} disabled={!data}>Add a resource</Button>} />
+        subtitle="The library everyone finds in Resources: policies, SOPs, checklists, templates, prompts and tools. Use the arrows to set the order."
+        actions={<>
+          <LinkButton to="/admin/resources/import" icon="upload">Import from Notion</LinkButton>
+          <Button variant="primary" icon="plus" onClick={() => setEditing('new')} disabled={!data}>Add a resource</Button>
+        </>} />
 
       {res.error && !data ? <ErrorBox error={res.error} onRetry={reload} />
         : !data ? <Skeleton rows={5} />
           : items.length === 0 ? (
             <Card>
               <EmptyState icon="folder" title="No resources yet" body="Add your handbook, SOPs and the tools people use, as a link, a file or a page of text."
-                action={<Button variant="primary" icon="plus" onClick={() => setEditing('new')}>Add a resource</Button>} />
+                action={<div className="flex flex-wrap justify-center gap-2"><Button variant="primary" icon="plus" onClick={() => setEditing('new')}>Add a resource</Button><LinkButton to="/admin/resources/import" icon="upload">Import from Notion</LinkButton></div>} />
             </Card>
           ) : (
             <>
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-center">
+                <SearchInput value={find} onChange={setFind} placeholder="Find by title or topic…" label="Find a resource" />
+                <Select aria-label="Show" value={only} onChange={(e) => setOnly(e.target.value as typeof only)} className="sm:w-56">
+                  <option value="all">Everything</option>
+                  <option value="draft">Drafts ({items.filter((r) => r.status === 'draft').length})</option>
+                  <option value="review">Needs review ({items.filter((r) => reviewState(r) !== 'ok').length})</option>
+                  <option value="limited">Limited access ({items.filter((r) => r.min_level !== 'trainee' || !!r.job_role_id).length})</option>
+                </Select>
+              </div>
               <Pills label="Category" size="sm" value={cat} onChange={setCat}
                 options={[{ value: 'all', label: `All (${items.length})` }, ...CATEGORIES.filter((c) => counts[c.value]).map((c) => ({ value: c.value, label: `${c.label} (${counts[c.value]})` }))]} />
               <Card padded={false} className="overflow-hidden">
                 {shown.length === 0 ? (
-                  <EmptyState icon="folder" title={`No ${CAT_LABEL[cat as Category]?.toLowerCase() || ''} resources`} action={<Button onClick={() => setCat('all')}>Show all</Button>} />
+                  <EmptyState icon="folder" title="Nothing matches" action={<Button onClick={() => { setCat('all'); setFind(''); setOnly('all'); }}>Show all</Button>} />
                 ) : (
                   <ol>
                     {shown.map((r, i) => (
                       <li key={r.id} className="flex items-center gap-1 sm:gap-2 pl-1 sm:pl-2 pr-3 py-2 border-t border-line-2 first:border-t-0">
                         <div className="flex flex-col sm:flex-row shrink-0">
-                          <IconButton icon="chevronUp" label={`Move ${r.title} up`} disabled={i === 0} onClick={() => move(r, -1)} />
-                          <IconButton icon="chevronDown" label={`Move ${r.title} down`} disabled={i === shown.length - 1} onClick={() => move(r, 1)} />
+                          <IconButton icon="chevronUp" label={`Move ${r.title} up`} disabled={i === 0 || !reordering} onClick={() => move(r, -1)} />
+                          <IconButton icon="chevronDown" label={`Move ${r.title} down`} disabled={i === shown.length - 1 || !reordering} onClick={() => move(r, 1)} />
                         </div>
-                        <button type="button" onClick={() => setEditing(r)} className="flex-1 min-w-0 flex items-center gap-3 text-left cursor-pointer rounded-xl px-2 py-2 hover:bg-[#FAFBFC] min-h-14">
+                        <button type="button" onClick={() => openEdit(r)} className="flex-1 min-w-0 flex items-center gap-3 text-left cursor-pointer rounded-xl px-2 py-2 hover:bg-[#FAFBFC] min-h-14">
                           <span className="w-10 h-10 rounded-xl bg-brand-soft text-brand-ink flex items-center justify-center shrink-0">
-                            <Icon name={r.file_path ? 'file' : r.url ? 'link' : 'fileText'} size={19} />
+                            {r.icon || <Icon name={r.file_path ? 'file' : r.url ? 'link' : 'fileText'} size={19} />}
                           </span>
                           <span className="min-w-0 flex-1 flex flex-col gap-1">
                             <span className="font-semibold text-[15px] break-words">{r.title}</span>
@@ -135,6 +165,10 @@ export default function ResourcesAdmin() {
                               {r.required && <Chip tone="warn">Required</Chip>}
                               <Chip tone={r.job_role_id ? 'brand' : 'neutral'}>{r.job_role_id ? roleTitle(r.job_role_id) || 'One role' : 'Everyone'}</Chip>
                               {r.guest_visible && <Chip tone="neutral" icon="eye">Guests</Chip>}
+                              {r.status === 'draft' && <Chip tone="warn">Draft</Chip>}
+                              {r.min_level !== 'trainee' && <Chip tone="dark" icon="lock">{readerOf(r.min_level).short}</Chip>}
+                              {r.department_id && <Chip>{data?.departments.find((d) => d.id === r.department_id)?.name || 'Department'}</Chip>}
+                              {reviewState(r) !== 'ok' && <Chip tone="warn" icon="clock">Needs review</Chip>}
                             </span>
                           </span>
                           <Icon name="pen" size={18} className="text-muted shrink-0" />
@@ -149,7 +183,7 @@ export default function ResourcesAdmin() {
             </>
           )}
 
-      <EditSheet item={editing} roles={data?.roles || []} nextSort={(items.at(-1)?.sort ?? 0) + 10} onClose={closeEdit} onSaved={onSaved} onDelete={remove} />
+      <EditSheet item={editing} roles={data?.roles || []} departments={data?.departments || []} nextSort={(items.at(-1)?.sort ?? 0) + 10} onClose={closeEdit} onSaved={onSaved} onDelete={remove} />
       {dialog}
     </div>
   );
@@ -157,12 +191,12 @@ export default function ResourcesAdmin() {
 
 // ───────────────────────── add / edit ─────────────────────────
 
-function EditSheet(props: { item: Resource | 'new' | null; roles: JobRole[]; nextSort: number; onClose: () => void; onSaved: (r: Resource, isNew: boolean) => void; onDelete: (r: Resource) => Promise<boolean> }) {
+function EditSheet(props: { item: Resource | 'new' | null; roles: JobRole[]; departments: Department[]; nextSort: number; onClose: () => void; onSaved: (r: Resource, isNew: boolean) => void; onDelete: (r: Resource) => Promise<boolean> }) {
   if (!props.item) return null;
   return <EditBody key={props.item === 'new' ? 'new' : props.item.id} {...props} item={props.item} />;
 }
 
-function EditBody({ item, roles, nextSort, onClose, onSaved, onDelete }: { item: Resource | 'new'; roles: JobRole[]; nextSort: number; onClose: () => void; onSaved: (r: Resource, isNew: boolean) => void; onDelete: (r: Resource) => Promise<boolean> }) {
+function EditBody({ item, roles, departments, nextSort, onClose, onSaved, onDelete }: { item: Resource | 'new'; roles: JobRole[]; departments: Department[]; nextSort: number; onClose: () => void; onSaved: (r: Resource, isNew: boolean) => void; onDelete: (r: Resource) => Promise<boolean> }) {
   const { workspace } = useMe();
   const toast = useToast();
   const cur = item === 'new' ? null : item;
@@ -173,6 +207,12 @@ function EditBody({ item, roles, nextSort, onClose, onSaved, onDelete }: { item:
   const [role, setRole] = useState(cur?.job_role_id || '');
   const [required, setRequired] = useState(cur?.required || false);
   const [guest, setGuest] = useState(cur?.guest_visible || false);
+  const [summary, setSummary] = useState(cur?.summary || '');
+  const [tags, setTags] = useState((cur?.tags || []).join(', '));
+  const [dept, setDept] = useState(cur?.department_id || '');
+  const [minLevel, setMinLevel] = useState<MinLevel>(cur?.min_level || 'trainee');
+  const [draft, setDraft] = useState(cur?.status === 'draft');
+  const [reviewed, setReviewed] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [dropFile, setDropFile] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -217,6 +257,9 @@ function EditBody({ item, roles, nextSort, onClose, onSaved, onDelete }: { item:
       const row = {
         title: title.trim(), category, url: link, body: body.trim(), file_path: uploaded || keptPath,
         job_role_id: role || null, required, guest_visible: guest,
+        summary: summary.trim(), department_id: dept || null, min_level: minLevel, status: draft ? 'draft' as const : 'published' as const,
+        tags: [...new Set(tags.split(',').map((t) => t.trim()).filter(Boolean))].slice(0, 12),
+        ...(reviewed || !cur ? { reviewed_at: new Date().toISOString() } : {}),
       };
       const r = cur
         ? await supabase.from('ramp_resources').update(row).eq('id', cur.id).select('*').single()
@@ -261,6 +304,10 @@ function EditBody({ item, roles, nextSort, onClose, onSaved, onDelete }: { item:
           <Pills options={CATEGORIES} value={category} onChange={setCategory} label="Category" size="sm" />
         </div>
 
+        <Field label="Short description" hint="One line under the title, so people know what it’s for before they open it.">
+          <Input value={summary} onChange={(e) => setSummary(e.target.value)} maxLength={400} placeholder="How we open, run and close a client meeting" />
+        </Field>
+
         <Field label="Link" error={urlErr} hint="A page, document or tool people should open. Leave empty to use a file or text instead.">
           <Input type="text" inputMode="url" autoCapitalize="none" spellCheck={false} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" aria-invalid={!!urlErr} />
         </Field>
@@ -290,11 +337,29 @@ function EditBody({ item, roles, nextSort, onClose, onSaved, onDelete }: { item:
           <span className="text-xs text-muted">PDF, document, image or slides, up to 25 MB. Files open through a private, short-lived link.</span>
         </div>
 
-        <Field label="Text" hint="Shown on the resource itself. Use it for a short SOP, or to say what the link or file is for.">
-          <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={6} />
+        <Field label="Page text" hint="The page people read. Start a line with # for a heading, - for a bullet, 1. for a step and - [ ] for a checklist item. **Bold**, [link text](https://…) and tables with | also work.">
+          <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={12} className="font-mono text-sm" />
         </Field>
 
-        <Field label="Who it’s for">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Field label="Department" hint="People can filter the library by it.">
+            <Select value={dept} onChange={(e) => setDept(e.target.value)}>
+              <option value="">Whole company</option>
+              {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </Select>
+          </Field>
+          <Field label="Topics" hint="Separate with commas.">
+            <Input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="Sales, Client onboarding" />
+          </Field>
+        </div>
+
+        <Field label="Who can read it" hint="Enforced by the database: people below this level can’t open or search it.">
+          <Select value={minLevel} onChange={(e) => setMinLevel(e.target.value as MinLevel)}>
+            {READERS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+          </Select>
+        </Field>
+
+        <Field label="Job role">
           <Select value={role} onChange={(e) => setRole(e.target.value)}>
             <option value="">Everyone</option>
             {roles.map((r) => <option key={r.id} value={r.id}>{r.title} only</option>)}
@@ -304,6 +369,13 @@ function EditBody({ item, roles, nextSort, onClose, onSaved, onDelete }: { item:
           <Checkbox checked={required} onChange={setRequired} label="Required reading" hint="Highlighted for the people it’s for." />
           <div className="border-t border-line-2" />
           <Checkbox checked={guest} onChange={setGuest} label="Guests can see it" hint="Contractors and candidates with guest access." />
+          <div className="border-t border-line-2" />
+          <Checkbox checked={draft} onChange={setDraft} label="Draft" hint="Only admins see it until you untick this." />
+          {cur && <>
+            <div className="border-t border-line-2" />
+            <Checkbox checked={reviewed} onChange={setReviewed} label="I’ve reviewed this: it’s still how we do it"
+              hint={cur.reviewed_at ? `Last reviewed ${new Date(cur.reviewed_at).toLocaleDateString()}.` : 'Not reviewed yet.'} />
+          </>}
         </div>
         <FormError error={error} />
         {cur && (

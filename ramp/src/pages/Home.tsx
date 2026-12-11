@@ -70,7 +70,7 @@ export default function Home() {
     return { requests, invited, draftDocs, draftModules };
   }, [isAdmin]);
   const resources = useAsync(async () => (isGuest
-    ? q<Resource[]>(supabase.from('ramp_resources').select('id, title, category, url, body, file_path, required, job_role_id, guest_visible, sort, created_at, updated_at').order('sort'))
+    ? q<Resource[]>(supabase.from('ramp_resources').select('*').order('sort'))
     : [] as Resource[]), [isGuest]);
 
   const [form, setForm] = useState<Template | null>(null);
@@ -275,7 +275,7 @@ function GuestResources({ items }: { items: Resource[] }) {
             ) : r.file_path ? (
               <button type="button" className={cls} onClick={() => openFile(r.file_path!).catch((e) => toast(errText(e), 'bad'))}>{body}</button>
             ) : (
-              <Link to="/resources" className={cls}>{body}</Link>
+              <Link to={`/resources/${r.id}`} className={cls}>{body}</Link>
             )}
           </li>
         );
