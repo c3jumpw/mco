@@ -25,11 +25,34 @@ export interface ImportPage {
   draft: boolean;
   parentRef: string | null;
   images: string[];         // zip paths of pictures the page shows
+  files: string[];          // zip paths of other attachments the page links to (PDFs, documents, sheets…)
+  database: boolean;        // a Notion database, turned into a table page with its entries as sub-pages
   dest: Dest;
   asideKind: 'idea' | 'note';
   group: string;
 }
-export interface ImportSet { pages: ImportPage[]; files: Map<string, Uint8Array>; skippedFiles: number }
+export type ImportSource = 'notion' | 'clickup' | 'import';
+export interface ImportSet { pages: ImportPage[]; files: Map<string, Uint8Array>; skippedFiles: number; databases: number; source: ImportSource }
+
+/** A minimal CSV reader (quotes, commas and line breaks inside quotes), enough for Notion's exports. */
+export function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [], cell = '', q = false;
+  const t = text.replace(/^\uFEFF/, '');
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i]!;
+    if (q) {
+      if (c === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.some((x) => x.trim()));
+}
+const ATTACH = /\.(pdf|docx?|xlsx?|pptx?|csv|txt|rtf|odt|ods|odp|key|pages|numbers|zip|mp3|m4a|wav|mp4|mov|webm|png|jpe?g|gif|webp|svg|heic)$/i;
 
 const ID = /[\s_-]([0-9a-f]{32})$/i;
 const stripId = (name: string) => name.replace(ID, '').trim();
@@ -113,7 +136,7 @@ export function readExport(zip: Uint8Array): ImportSet {
   const byFile = new Map<string, ImportPage>();
   let skippedFiles = 0;
   for (const [name, data] of files) {
-    if (!/\.md$/i.test(name)) { if (/\.(csv|html)$/i.test(name)) skippedFiles++; continue; }
+    if (!/\.md$/i.test(name)) { if (/\.html$/i.test(name)) skippedFiles++; continue; }
     const segs = name.split('/');
     const base = segs.pop()!.replace(/\.md$/i, '');
     // Notion wraps everything in an "Export-…" folder; it isn't part of the page's place in the workspace.
@@ -125,22 +148,70 @@ export function readExport(zip: Uint8Array): ImportSet {
     const tags = TAG_KEYS.flatMap((key) => (parsed.props[key] || '').split(',')).map((t) => t.trim()).filter((t) => t && t.length <= 40);
     const status = first(parsed.props, STATUS_KEYS).toLowerCase();
     const images: string[] = [];
+    const attached: string[] = [];
     const dir = segs.join('/');
-    for (const m of parsed.body.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)/g)) {
-      if (/^https?:/i.test(m[1]!)) continue;
-      const target = norm(`${dir}/${decode(m[1]!)}`);
-      if (files.has(target)) images.push(target);
+    for (const m of parsed.body.matchAll(/(!?)\[[^\]]*\]\(([^)\s]+)\)/g)) {
+      if (/^(https?:|mailto:|tel:|#)/i.test(m[2]!)) continue;
+      const target = norm(`${dir}/${decode(m[2]!)}`);
+      if (!files.has(target) || /\.md$/i.test(target)) continue;
+      if (m[1]) images.push(target);
+      else if (ATTACH.test(target)) attached.push(target);
     }
     const page: ImportPage = {
       ref: idOf(base) || hash(name), path, file: name, title: parsed.title, body: parsed.body, props: parsed.props,
       category: catFrom(first(parsed.props, TYPE_KEYS), parsed.title), summary: first(parsed.props, SUMMARY_KEYS).slice(0, 400),
       tags: [...new Set(tags)].slice(0, 12), branch: first(parsed.props, BRANCH_KEYS).split(',')[0]!.trim(),
-      draft: /idea|draft|in[- ]?progress|wip|not started/.test(status), parentRef: null, images,
+      draft: /idea|draft|in[- ]?progress|wip|not started/.test(status), parentRef: null, images, files: attached, database: false,
       dest: s.dest, asideKind: s.asideKind, group: path.slice(0, 3).join(' › ') || 'Top level',
     };
     pages.push(page);
     byFile.set(name.replace(/\.md$/i, ''), page);
   }
+  // Databases: Notion writes each one as "Name <id>.csv" (and often "Name <id>_all.csv", with every row) next to a folder
+  // of its entries. Each becomes a table page, and its entries become its sub-pages.
+  let databases = 0;
+  const csvs = [...files.keys()].filter((n) => /\.csv$/i.test(n));
+  for (const name of csvs) {
+    if (/_all\.csv$/i.test(name) === false && files.has(name.replace(/\.csv$/i, '_all.csv'))) continue; // use the _all copy
+    const base = name.replace(/(_all)?\.csv$/i, '');
+    const segs = base.split('/');
+    const file = segs.pop()!;
+    const folders = segs.filter((s, n) => !(n === 0 && /^export[-_ ]/i.test(s)));
+    const rows = parseCsv(strFromU8(files.get(name)!));
+    if (rows.length < 1) continue;
+    const head = rows[0]!;
+    const body = rows.slice(1);
+    const path = folders.map(stripId);
+    const title = stripId(file) || 'Database';
+    const s = suggest(path, title);
+    // Link each row's name to its own page when the export has one.
+    const entryByTitle = new Map(pages.filter((p) => p.file.startsWith(`${base}/`) && p.file.split('/').length === base.split('/').length + 1).map((p) => [p.title, p]));
+    const cols = head.slice(0, 7);
+    const cell = (v: string) => v.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').trim().slice(0, 160);
+    const lines = [
+      `| ${cols.map(cell).join(' | ')} |`,
+      `| ${cols.map(() => '---').join(' | ')} |`,
+      ...body.slice(0, 500).map((r) => `| ${cols.map((_, i) => {
+        const v = cell(r[i] || '');
+        const entry = i === 0 ? entryByTitle.get(v) : undefined;
+        return entry ? `[${v}](${encodeURI(entry.file.slice(segs.join('/').length + (segs.length ? 1 : 0)))})` : v;
+      }).join(' | ')} |`),
+    ];
+    const extra = [
+      body.length > 500 ? `*Showing the first 500 of ${body.length} entries.*` : '',
+      head.length > 7 ? `*Columns not shown here: ${head.slice(7).join(', ')}. Each entry’s page lists all of them.*` : '',
+    ].filter(Boolean).join('\n\n');
+    const db: ImportPage = {
+      ref: idOf(file) || hash(name), path, file: `${base}.md`, title, body: `${lines.join('\n')}${extra ? `\n\n${extra}` : ''}`, props: {},
+      category: 'other', summary: `Imported from a Notion database: ${body.length} ${body.length === 1 ? 'entry' : 'entries'}.`, tags: [], branch: '',
+      draft: false, parentRef: null, images: [], files: [], database: true, dest: s.dest, asideKind: s.asideKind, group: path.slice(0, 3).join(' › ') || 'Top level',
+    };
+    if (byFile.has(base)) continue; // a page already stands for this folder
+    pages.push(db);
+    byFile.set(base, db);
+    databases++;
+  }
+
   // A page's sub-pages sit in a folder named after it, next to its .md file.
   for (const p of pages) {
     const dir = p.file.split('/').slice(0, -1).join('/');
@@ -148,7 +219,11 @@ export function readExport(zip: Uint8Array): ImportSet {
     if (parent && parent !== p) p.parentRef = parent.ref;
   }
   pages.sort((a, b) => a.path.length - b.path.length || a.file.localeCompare(b.file));
-  return { pages, files, skippedFiles };
+  // A file built for RAMP (for example from ClickUp docs) can say where it came from in ramp-import.json.
+  let source: ImportSource = 'notion';
+  const marker = [...files.keys()].find((n) => /(^|\/)ramp-import\.json$/i.test(n));
+  if (marker) { try { const m = JSON.parse(strFromU8(files.get(marker)!)) as { source?: string }; if (m.source === 'clickup' || m.source === 'import') source = m.source; } catch { /* keep notion */ } }
+  return { pages, files, skippedFiles, databases, source };
 }
 
 /** Point links between imported pages at their new Library addresses, and pictures at their uploaded copies. */
@@ -161,7 +236,9 @@ export function rewriteBody(p: ImportPage, idByRef: Map<string, string>, imagePa
       return to && !bang ? `[${text}](/resources/${to})` : whole;
     }
     const t = decode(target);
-    if (bang) { const up = imagePath.get(norm(`${dir}/${t}`)); return up ? `![${text}](ramp-file:${up})` : `*[Picture not imported: ${text || t.split('/').pop()}]*`; }
+    const up = imagePath.get(norm(`${dir}/${t}`));
+    if (bang) return up ? `![${text}](ramp-file:${up})` : `*[Picture not imported: ${text || t.split('/').pop()}]*`;
+    if (up) return `[${text || t.split('/').pop()}](ramp-file:${up})`;
     const id = idOf(t.replace(/\.(md|csv)$/i, '').split('/').pop() || '');
     const to = id && idByRef.get(id);
     return to ? `[${text}](/resources/${to})` : text;
@@ -170,7 +247,7 @@ export function rewriteBody(p: ImportPage, idByRef: Map<string, string>, imagePa
 
 export interface LibraryRow {
   id: string; title: string; category: Cat; body: string; summary: string; tags: string[]; department_id: string | null; parent_id: string | null;
-  min_level: MinLevel; status: 'draft' | 'published'; source: 'notion'; source_ref: string; source_path: string; sort: number;
+  min_level: MinLevel; status: 'draft' | 'published'; source: ImportSource; source_ref: string; source_path: string; sort: number;
 }
 
 /** Guess which department a Branch value means: same name, or the department's initials (JTG → Jump Tech Group). */

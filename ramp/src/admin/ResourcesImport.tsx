@@ -9,11 +9,18 @@ import { Button, Card, CardHeader, Chip, ErrorBox, Icon, LinkButton, Notice, Pag
 import { FormError, fmtSize } from './parts/ops-common';
 
 const MAX_ZIP = 600 * 1024 * 1024;
-const MAX_IMAGE = 5 * 1024 * 1024;
-const IMAGE_TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
+const MAX_FILE = 25 * 1024 * 1024;
+const TYPES: Record<string, string> = {
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', heic: 'image/heic',
+  pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  csv: 'text/csv', txt: 'text/plain', rtf: 'application/rtf', zip: 'application/zip', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav',
+  mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm',
+};
 const NEW = 'new:';
 
-interface Done { added: number; updated: number; aside: number; skipped: number; images: number; missedImages: number; departments: number }
+interface Done { added: number; updated: number; aside: number; skipped: number; images: number; missedImages: number; departments: number; databases: number }
 
 export default function ResourcesImport() {
   useTitle('Import to the Library');
@@ -89,23 +96,25 @@ export default function ResourcesImport() {
       }
       // 2. Pages already imported keep their address; new ones get one now, so links between pages can be written.
       setRun({ step: 'Checking what’s already in the Library', pct: 6 });
-      const existing = await q<{ id: string; source_ref: string | null }[]>(supabase.from('ramp_resources').select('id, source_ref').eq('source', 'notion'));
+      const existing = await q<{ id: string; source_ref: string | null }[]>(supabase.from('ramp_resources').select('id, source_ref').eq('source', set.source));
       const idByRef = new Map<string, string>();
       for (const e of existing) if (e.source_ref) idByRef.set(e.source_ref, e.id);
       const known = new Set(idByRef.keys());
       for (const p of toLibrary) if (!idByRef.has(p.ref)) idByRef.set(p.ref, crypto.randomUUID());
-      // 3. Pictures.
+      // 3. Pictures and attachments, stored privately in RAMP.
       const imagePath = new Map<string, string>();
-      const wanted = [...new Set(toLibrary.flatMap((p) => p.images))];
+      const wanted = [...new Set(toLibrary.flatMap((p) => [...p.images, ...p.files]))];
       let missed = 0;
       for (let i = 0; i < wanted.length; i++) {
         const zipPath = wanted[i]!;
         const data = set.files.get(zipPath);
         const ext = zipPath.split('.').pop()?.toLowerCase() || '';
-        if (!data || !IMAGE_TYPES[ext] || data.byteLength > MAX_IMAGE || !workspace?.id) { missed++; continue; }
-        if (i % 5 === 0) setRun({ step: `Uploading pictures (${i + 1} of ${wanted.length})`, pct: 8 + Math.round((i / wanted.length) * 32) });
-        const path = `resources/${workspace.id}/library/${crypto.randomUUID()}.${ext}`;
-        const up = await supabase.storage.from(FILES_BUCKET).upload(path, new Blob([data as BlobPart], { type: IMAGE_TYPES[ext] }), { upsert: false, contentType: IMAGE_TYPES[ext] });
+        const type = TYPES[ext] || 'application/octet-stream';
+        if (!data || data.byteLength > MAX_FILE || !workspace?.id) { missed++; continue; }
+        if (i % 5 === 0) setRun({ step: `Uploading pictures and files (${i + 1} of ${wanted.length})`, pct: 8 + Math.round((i / wanted.length) * 32) });
+        const clean = (zipPath.split('/').pop() || 'file').replace(/[^\w.\-]+/g, '-').slice(-80);
+        const path = `resources/${workspace.id}/library/${crypto.randomUUID()}-${clean}`;
+        const up = await supabase.storage.from(FILES_BUCKET).upload(path, new Blob([data as BlobPart], { type }), { upsert: false, contentType: type });
         if (up.error) missed++; else imagePath.set(zipPath, path);
       }
       // 4. Pages, parents before their sub-pages.
@@ -115,8 +124,12 @@ export default function ResourcesImport() {
         department_id: p.branch ? deptId[p.branch] ?? null : null,
         parent_id: p.parentRef && (inSet.has(p.parentRef) || known.has(p.parentRef)) ? idByRef.get(p.parentRef)! : null,
         min_level: p.dest === 'admins' ? 'admin' : 'trainee', status: p.draft ? 'draft' : 'published',
-        source: 'notion', source_ref: p.ref, source_path: p.path.join(' › ').slice(0, 300), sort: 1000 + i,
+        source: set.source, source_ref: p.ref, source_path: p.path.join(' › ').slice(0, 300), sort: 1000 + i,
       }));
+      // Save parents before their sub-pages, so every page's parent already exists when it arrives.
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      const depth = (r: LibraryRow) => { let d = 0, p = r.parent_id; while (p && byId.has(p) && d < 50) { d++; p = byId.get(p)!.parent_id; } return d; };
+      rows.sort((a, b) => depth(a) - depth(b));
       const SIZE = 15;
       for (let i = 0; i < rows.length; i += SIZE) {
         setRun({ step: `Adding pages (${Math.min(i + SIZE, rows.length)} of ${rows.length})`, pct: 40 + Math.round((i / rows.length) * 58) });
@@ -124,7 +137,7 @@ export default function ResourcesImport() {
         if (e) throw e;
       }
       const updated = toLibrary.filter((p) => known.has(p.ref)).length;
-      setDone({ added: rows.length - updated, updated, aside: toAside.length, skipped: final.length - rows.length - toAside.length, images: imagePath.size, missedImages: missed, departments: madeDepts });
+      setDone({ added: rows.length - updated, updated, aside: toAside.length, skipped: final.length - rows.length - toAside.length, images: imagePath.size, missedImages: missed, departments: madeDepts, databases: toLibrary.filter((p) => p.database).length });
       setRun(null);
       toast(`${rows.length} pages are in the Library.`);
     } catch (x) {
@@ -134,7 +147,7 @@ export default function ResourcesImport() {
   }
 
   const header = <PageHeader back={{ to: '/admin/resources', label: 'Resources' }} eyebrow="Library" title="Import from Notion"
-    subtitle="Bring a Notion workspace into the Library in one go. You choose where each section goes before anything is added." />;
+    subtitle="Bring a Notion workspace, or an export file RAMP prepared, into the Library in one go. You choose where each section goes before anything is added." />;
 
   if (depts.error && !depts.data) return <div className="flex flex-col gap-6">{header}<ErrorBox error={depts.error} onRetry={depts.reload} /></div>;
   if (!depts.data) return <div className="flex flex-col gap-6">{header}<Skeleton rows={4} /></div>;
@@ -152,7 +165,9 @@ export default function ResourcesImport() {
             <Stat label="Left out" value={done.skipped} />
           </div>
           <ul className="text-[15px] text-ink-2 flex flex-col gap-1.5 list-disc pl-5">
-            <li>{done.images} pictures came across{done.missedImages ? `; ${done.missedImages} didn’t (over 5 MB, or not a picture file) and are marked in the page text` : ''}.</li>
+            <li>{done.images} pictures and files came across{done.missedImages ? `; ${done.missedImages} didn’t (over 25 MB, or couldn’t be uploaded) and are marked in the page text` : ''}.</li>
+            {done.databases > 0 && <li>{done.databases} Notion {done.databases === 1 ? 'database became a table page' : 'databases became table pages'}, with each entry as a sub-page.</li>}
+            <li>Imported SOPs, policies and checklists are marked Needs review, so you can triage them in Admin › Resources.</li>
             {done.departments > 0 && <li>{done.departments} new {done.departments === 1 ? 'department was' : 'departments were'} created.</li>}
             <li>Pages marked Idea or In progress in Notion arrived as drafts, which only admins see until you publish them.</li>
             {done.aside > 0 && <li>The {done.aside} pages you set aside are not in RAMP. Save them as a file to hand to the app they belong in.</li>}
@@ -221,6 +236,8 @@ export default function ResourcesImport() {
                             <span className="break-words">{p.title}</span>
                             <Chip>{catOf(p.category).one}</Chip>
                             {p.draft && <Chip tone="warn">Draft</Chip>}
+                            {p.database && <Chip tone="brand">Database</Chip>}
+                            {p.files.length > 0 && <Chip>{p.files.length} {p.files.length === 1 ? 'file' : 'files'}</Chip>}
                             {p.path.length > 3 && <span className="text-xs text-muted">{p.path.slice(3).join(' › ')}</span>}
                           </li>
                         ))}

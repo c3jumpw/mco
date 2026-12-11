@@ -22,7 +22,7 @@ export default function ResourcesAdmin() {
   const [cat, setCat] = useState<Category | 'all'>('all');
   const [editing, setEditing] = useState<Resource | 'new' | null>(null);
   const [find, setFind] = useState('');
-  const [only, setOnly] = useState<'all' | 'draft' | 'review' | 'limited'>('all');
+  const [only, setOnly] = useState<'all' | 'draft' | 'review' | 'limited' | 'imported'>('all');
   const [params, setParams] = useSearchParams();
   const [said, setSaid] = useState('');
   const closeEdit = useCallback(() => setEditing(null), []);
@@ -41,7 +41,7 @@ export default function ResourcesAdmin() {
   const term = find.trim().toLowerCase();
   const shown = items.filter((r) => (cat === 'all' || r.category === cat)
     && (!term || r.title.toLowerCase().includes(term) || r.tags.some((t) => t.toLowerCase().includes(term)))
-    && (only === 'all' || (only === 'draft' ? r.status === 'draft' : only === 'review' ? reviewState(r) !== 'ok' : r.min_level !== 'trainee' || !!r.job_role_id)));
+    && (only === 'all' || (only === 'draft' ? r.status === 'draft' : only === 'review' ? reviewState(r) !== 'ok' : only === 'imported' ? r.source !== 'manual' : r.min_level !== 'trainee' || !!r.job_role_id)));
   const reordering = !term && only === 'all';
 
   async function openEdit(r: Resource) {
@@ -139,6 +139,7 @@ export default function ResourcesAdmin() {
                   <option value="draft">Drafts ({items.filter((r) => r.status === 'draft').length})</option>
                   <option value="review">Needs review ({items.filter((r) => reviewState(r) !== 'ok').length})</option>
                   <option value="limited">Limited access ({items.filter((r) => r.min_level !== 'trainee' || !!r.job_role_id).length})</option>
+                  <option value="imported">Imported ({items.filter((r) => r.source !== 'manual').length})</option>
                 </Select>
               </div>
               <Pills label="Category" size="sm" value={cat} onChange={setCat}

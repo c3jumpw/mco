@@ -18,6 +18,9 @@ Resources is now your company’s knowledge base: SOPs, checklists, templates an
 - **New:** Each resource can have a short description, a department, topics, a reading level (everyone down to admins only) and a Draft switch. *(admins)*
 - **Better:** Reading rights are enforced by the database: a resource for one job role or a higher level can’t be opened or searched by anyone else, even with its address. *(admins)*
 - **New:** SOPs, policies and checklists nobody has reviewed in six months are flagged Needs review, with a Mark reviewed button on the page. *(admins)*
+- **Better:** Readings in training modules now show headings, steps, tables, checklists and links, the same way Library pages do. *(team members, guests, mentors and leads, admins)*
+- **Better:** The Library import brings over attachments of any kind up to 25 MB, pictures up to 25 MB, and Notion databases as table pages with each entry as a sub-page. *(admins)*
+- **New:** Show only imported resources in Admin › Resources, to triage what came over from Notion or ClickUp. *(admins)*
 
 Database: `015`
 

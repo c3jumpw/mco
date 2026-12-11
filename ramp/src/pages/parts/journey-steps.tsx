@@ -8,7 +8,8 @@ import { KINDS, cx, fmtDate, plural } from '../../lib/util';
 import type { QuizQuestion, Submission, Template } from '../../lib/types';
 import { FormSheet } from '../../components/FormSheet';
 import { Button, Chip, ErrorBox, Icon, LinkButton, Notice, Skeleton, Textarea } from '../../ui';
-import { Lines, Paragraphs } from './journey-common';
+import { Lines } from './journey-common';
+import { Markdown } from '../../lib/md';
 
 export function StepHeading({ eyebrow, title }: { eyebrow?: string; title: string }) {
   return (
@@ -41,7 +42,8 @@ export function ReadingStep({ step }: { step: Extract<Step, { kind: 'reading' }>
   return (
     <div className="flex flex-col gap-5">
       <StepHeading eyebrow="Reading" title={step.title || 'Reading'} />
-      <Paragraphs text={step.body} />
+      {/* Readings use the same page format as the Library: headings, steps, checklists, tables, links and pictures. */}
+      <Markdown text={step.body} className="flex flex-col gap-3.5 text-[16px] leading-relaxed text-ink-2" />
     </div>
   );
 }

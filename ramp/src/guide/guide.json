@@ -3746,6 +3746,8 @@
         "Reading rights are enforced by the database, not just hidden in the app.",
         "Drafts are visible to admins only. Pages marked Idea or In progress in Notion arrive as drafts.",
         "Importing the same Notion export again updates the pages already here instead of adding copies.",
+        "Imports bring over attachments and pictures up to 25 MB each. Notion databases become table pages, with each entry as a sub-page.",
+        "Choose **Imported** in the list to triage everything that came over from Notion or ClickUp.",
         "Pages you set aside on import are saved to a file for your task app. They are not added to RAMP.",
         "Files are stored privately and open through short-lived links."
       ],

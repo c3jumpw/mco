@@ -2,7 +2,7 @@
 // anything. Covers what SOPs use: headings, lists, checklists, tables, quotes, code, links and images.
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { fileUrl } from './supabase';
+import { fileUrl, openFile } from './supabase';
 
 export const FILE_PREFIX = 'ramp-file:';
 export const slugOf = (s: string) => s.toLowerCase().replace(/[*_`~[\]()]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'section';
@@ -46,8 +46,14 @@ export function inline(text: string, depth = 0): ReactNode[] {
     const key = k++;
     if (m[1]) out.push(image(m[3]!, m[2] || '', key));
     else if (m[4]) {
-      const href = safeHref(m[6]!);
       const kids = inline(m[5]!, depth + 1);
+      if (m[6]!.startsWith(FILE_PREFIX)) {
+        const path = m[6]!.slice(FILE_PREFIX.length);
+        out.push(<button key={key} type="button" onClick={() => { openFile(path).catch(() => {}); }} className="inline-flex items-baseline gap-1 text-brand-ink font-semibold underline underline-offset-2 cursor-pointer break-words text-left">📎 {kids}</button>);
+        rest = rest.slice(m.index + m[0].length);
+        continue;
+      }
+      const href = safeHref(m[6]!);
       if (!href) out.push(<Fragment key={key}>{kids}</Fragment>);
       else if (href.startsWith('/')) out.push(<Link key={key} to={href} className="text-brand-ink font-semibold underline underline-offset-2">{kids}</Link>);
       else out.push(<a key={key} href={href} target={href.startsWith('#') ? undefined : '_blank'} rel="noopener noreferrer" className="text-brand-ink font-semibold underline underline-offset-2 break-words">{kids}</a>);

@@ -78,6 +78,36 @@
           "text": "SOPs, policies and checklists nobody has reviewed in six months are flagged Needs review, with a Mark reviewed button on the page.",
           "link": "/admin/resources",
           "guide": "resources-admin"
+        },
+        {
+          "type": "improved",
+          "who": [
+            "member",
+            "guest",
+            "coach",
+            "admin"
+          ],
+          "text": "Readings in training modules now show headings, steps, tables, checklists and links, the same way Library pages do.",
+          "link": "/training",
+          "guide": "training"
+        },
+        {
+          "type": "improved",
+          "who": [
+            "admin"
+          ],
+          "text": "The Library import brings over attachments of any kind up to 25 MB, pictures up to 25 MB, and Notion databases as table pages with each entry as a sub-page.",
+          "link": "/admin/resources/import",
+          "guide": "resources-admin"
+        },
+        {
+          "type": "new",
+          "who": [
+            "admin"
+          ],
+          "text": "Show only imported resources in Admin › Resources, to triage what came over from Notion or ClickUp.",
+          "link": "/admin/resources",
+          "guide": "resources-admin"
         }
       ],
       "migrations": [
