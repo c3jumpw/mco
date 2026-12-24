@@ -250,7 +250,12 @@
     fetch('/api/subscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email })
+      body: JSON.stringify({
+        email: email,
+        website: subForm.elements.website.value.trim(), // honeypot
+        elapsed: Math.round(performance.now()),         // since the page opened
+        page: location.pathname
+      })
     })
       .then(function (res) {
         return res.json().catch(function () { return {}; })
@@ -265,14 +270,6 @@
         if (r.status === 400) {
           subInput.setAttribute('aria-invalid', 'true');
           setSubStatus('error', (r.body && r.body.error) || 'Check that address and try again.');
-          return;
-        }
-        if (r.status === 429) {
-          setSubStatus('error', 'That is a few attempts in quick succession. Wait a minute and try again.');
-          return;
-        }
-        if (r.status === 503) {
-          setSubStatus('error', 'Signups are not switched on yet. Email <a href="mailto:' + FALLBACK + '">' + FALLBACK + '</a> and I will add you by hand.');
           return;
         }
         setSubStatus('error', 'That did not go through. Try again, or email <a href="mailto:' + FALLBACK + '">' + FALLBACK + '</a>.');

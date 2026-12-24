@@ -1,48 +1,21 @@
 /**
  * POST /api/subscribe
  *
- * Adds an address to The Anvil list.
+ * Takes a sign-up for The Anvil and hands it to MKC Core (see _anvil.js, which
+ * also lists the environment variables). Body: { email, website, elapsed, page }.
  *
- * Environment variables:
- *   RESEND_API_KEY     (required) API key from https://resend.com
- *   RESEND_AUDIENCE_ID (optional) A Resend audience. When set, the address is
- *                                 added to it directly. When absent, the signup
- *                                 is emailed to CONTACT_TO instead, so nothing
- *                                 is silently dropped while the list is set up.
- *   CONTACT_TO         (optional) Fallback recipient. Defaults to contact@mambaykanu.com.
+ * A bot gets exactly the answer a person gets, so it learns nothing. The only
+ * different answer is for an address that is not an email address.
  */
 
-const { recordLead } = require('./_crm');
+'use strict';
 
-const API_KEY = process.env.RESEND_API_KEY;
-const AUDIENCE = process.env.RESEND_AUDIENCE_ID;
-const TO = process.env.CONTACT_TO || 'contact@mambaykanu.com';
-const FROM = process.env.CONTACT_FROM || 'Mambay Kanu <onboarding@resend.dev>';
+const { randomUUID } = require('crypto');
+const { choppedGmail, begin, deliver, deliverUnstored } = require('./_anvil');
 
+const SITE = 'https://mambaykanu.com';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
-// Best-effort burst control per warm instance.
-const WINDOW_MS = 60 * 1000;
-const MAX_PER_WINDOW = 5;
-const seen = new Map();
-
-function overRate(ip) {
-  const now = Date.now();
-  const rec = seen.get(ip);
-  if (!rec || now - rec.start > WINDOW_MS) {
-    if (seen.size > 2000) seen.clear();
-    seen.set(ip, { start: now, count: 1 });
-    return false;
-  }
-  rec.count += 1;
-  return rec.count > MAX_PER_WINDOW;
-}
-
-function esc(value) {
-  return String(value).replace(/[&<>"']/g, function (ch) {
-    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
-  });
-}
+const MIN_MS = 3000;
 
 function readBody(req) {
   if (!req.body) return {};
@@ -52,82 +25,49 @@ function readBody(req) {
   return req.body;
 }
 
+/* Thank the visitor now and finish the work after. Vercel keeps the function
+   alive for it; anywhere that cannot, the visitor waits instead. */
+function afterwards(work) {
+  const store = globalThis[Symbol.for('@vercel/request-context')];
+  const ctx = store && store.get && store.get();
+  if (ctx && typeof ctx.waitUntil === 'function') {
+    ctx.waitUntil(work);
+    return Promise.resolve();
+  }
+  return work;
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed.' });
   }
 
-  const forwarded = req.headers['x-forwarded-for'] || '';
-  const ip = String(forwarded).split(',')[0].trim() || 'unknown';
-  if (overRate(ip)) {
-    return res.status(429).json({ error: 'Too many attempts in a short window.' });
-  }
-
   const body = readBody(req);
-  if (!body) return res.status(400).json({ error: 'Could not read that submission.' });
+  if (!body || typeof body !== 'object') return res.status(400).json({ error: 'Could not read that submission.' });
 
-  // Honeypot: a real person never sees this field.
-  if (typeof body.website === 'string' && body.website.trim()) {
-    return res.status(200).json({ ok: true });
-  }
+  const thanks = () => res.status(200).json({ ok: true });
+  const ignore = why => { console.log('Anvil: ignored,', why); return thanks(); };
 
-  const email = typeof body.email === 'string' ? body.email.trim().slice(0, 200) : '';
-  if (!email || !EMAIL_RE.test(email)) {
+  // A person never sees this field.
+  if (body.website !== undefined && String(body.website).trim()) return ignore('hidden field filled in');
+
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  if (!email || email.length > 200 || !EMAIL_RE.test(email)) {
     return res.status(400).json({ field: 'email', error: 'Enter a valid email address.' });
   }
 
-  // Every address that comes through the site becomes a lead, or updates the
-  // one already there. recordLead never throws and never blocks the signup.
-  await recordLead(
-    { email: email, source: 'anvil', sourceDetail: 'The Anvil signup' },
-    { message: 'Joined The Anvil from the site.' }
-  );
+  // The page sends how long it had been open. No number means no page.
+  if (typeof body.elapsed !== 'number' || !(body.elapsed >= MIN_MS)) return ignore('sent within 3 seconds');
+  if (choppedGmail(email)) return ignore('Gmail address broken up by dots');
 
-  if (!API_KEY) {
-    console.error('RESEND_API_KEY is not set; subscribe endpoint cannot run.');
-    return res.status(503).json({ error: 'Signups are not switched on yet.' });
-  }
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
+  const path = typeof body.page === 'string' && /^\/[\w\-./]{0,200}$/.test(body.page) ? body.page : '/';
+  const signup = { ref: 'anvil-' + randomUUID(), email, page: SITE + path };
 
-  try {
-    if (AUDIENCE) {
-      const r = await fetch(`https://api.resend.com/audiences/${AUDIENCE}/contacts`, {
-        method: 'POST',
-        headers: { Authorization: 'Bearer ' + API_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email, unsubscribed: false })
-      });
-      // Resend returns 422 when the contact already exists. That is a success
-      // from the subscriber's point of view, so do not surface it as an error.
-      if (!r.ok && r.status !== 422) {
-        const detail = await r.text();
-        console.error('Resend audience rejected the contact:', r.status, detail);
-        return res.status(502).json({ error: 'The signup could not be saved.' });
-      }
-      return res.status(200).json({ ok: true });
-    }
+  const booked = await begin({ ...signup, ip });
+  if (booked === 'over') return ignore('more than 5 in an hour');
 
-    // No audience configured, so relay it by email rather than losing it.
-    const r = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + API_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        from: FROM,
-        to: [TO],
-        reply_to: email,
-        subject: '[The Anvil] New signup: ' + email,
-        text: 'New Anvil signup: ' + email + '\n\nNo RESEND_AUDIENCE_ID is set, so this arrived by email instead of joining a list.',
-        html: '<p>New Anvil signup: <strong>' + esc(email) + '</strong></p>'
-             + '<p style="color:#8a8e95;font-size:12px">No RESEND_AUDIENCE_ID is set, so this arrived by email instead of joining a list.</p>'
-      })
-    });
-    if (!r.ok) {
-      const detail = await r.text();
-      console.error('Resend rejected the signup notification:', r.status, detail);
-      return res.status(502).json({ error: 'The signup could not be saved.' });
-    }
-    return res.status(200).json({ ok: true });
-  } catch (err) {
-    console.error('Subscribe failed:', err);
-    return res.status(502).json({ error: 'The signup could not be saved.' });
-  }
+  await afterwards(booked === 'taken' ? deliver({ ...signup, attempts: 1 }) : deliverUnstored(signup));
+  return thanks();
 };
