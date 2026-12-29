@@ -556,3 +556,15 @@ section { padding: 96px 0; }
   font-size: 0.9rem;
 }
 .footer-links a:hover { color: var(--accent); }
+
+/* ---------- Privacy page ---------- */
+.legal { background: var(--white); padding: 72px 0 88px; }
+.legal .container { max-width: 768px; }
+.legal h1 { font-size: clamp(2.2rem, 5vw, 3.1rem); }
+.legal h2 { font-size: 1.5rem; margin: 2em 0 .5em; }
+.legal p, .legal ul { margin: 0 0 1em; }
+.legal ul { padding-left: 1.3em; }
+.legal li { margin-bottom: .5em; }
+.legal strong { color: var(--text); }
+.legal a { color: #0b63b5; text-decoration: underline; }
+.legal .legal-date { font-size: .95rem; }

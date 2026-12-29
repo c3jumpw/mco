@@ -9,6 +9,7 @@ is `bcm-site/`). Live at: https://brandcraftsman.mambaykanu.com
 .
 ├── index.html          # Homepage
 ├── styles.css          # Shared styles
+├── privacy.html        # Privacy page, linked in the footers
 ├── book-a-call.html    # Multi-step intake form
 ├── book-a-call.css     # Form-only styles
 ├── book-a-call.js      # Form logic
